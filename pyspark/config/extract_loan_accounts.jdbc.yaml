@@ -1,0 +1,15 @@
+# Config for the live-Oracle JDBC pushdown path.
+# The verbatim SQL in sql/oracle/extract_loan_accounts.sql is pushed down;
+# :BATCH_DATE is bound to `batch_date` below.
+batch_date: "2024-06-30"
+source_type: jdbc
+staging_root: /data/staging/loan_servicing   # replaces ${AI_STAGING_DIR}
+output_format: parquet
+
+jdbc:
+  connection_name: ORACLE_LOAN_SERVICING   # mirrors PSET ORACLE_CONNECTION
+  url: "jdbc:oracle:thin:@//oracle-host:1521/LOANSVC"
+  driver: oracle.jdbc.OracleDriver
+  user: "${ORACLE_USER}"
+  password: "${ORACLE_PASSWORD}"
+  sql_file: ../sql/oracle/extract_loan_accounts.sql

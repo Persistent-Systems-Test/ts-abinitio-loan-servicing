@@ -1,0 +1,11 @@
+# Config for the sample-file (local reproducibility) path.
+# Replaces the PSET `define`s in psets/extract_loan_accounts.pset.
+batch_date: "2024-06-30"
+source_type: sample
+staging_root: ./_staging/loan_servicing   # replaces ${AI_STAGING_DIR}
+output_format: parquet
+
+sample:
+  loan_account_path: ../data/sample/loan_account.dat
+  borrower_path: ../data/sample/borrower.dat
+  loan_product_path: ../data/sample/loan_product.dat
