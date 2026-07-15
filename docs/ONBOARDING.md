@@ -257,6 +257,10 @@ Useful evidence pointers include:
 - Execution dependencies: `scheduler/loan_servicing.jil`
 - Runtime metadata: `psets/*.pset`
 - Validation implementation: `tools/validate_expected_lineage.py`
+- Reusable lineage-analysis procedures:
+  `.agents/skills/attribute-lineage-analysis/SKILL.md` and
+  `.agents/skills/abinitio-lineage-analysis/SKILL.md` (companions to the
+  `!abinitio-lineage-analysis` playbook)
 
 ## 7. Day 1 checklist
 
