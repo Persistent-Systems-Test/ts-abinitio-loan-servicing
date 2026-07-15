@@ -20,7 +20,7 @@ from typing import Optional
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from .config import SOURCE_JDBC, SOURCE_SAMPLE, JobConfig
+from .config import SOURCE_JDBC, SOURCE_SAMPLE, JobConfig, validate_batch_date
 from .schemas import (
     BORROWER_SCHEMA,
     LOAN_ACCOUNT_SCHEMA,
@@ -119,7 +119,10 @@ def read_source_from_jdbc(spark: SparkSession, config: JobConfig) -> DataFrame:
     sql = _load_sql(jdbc.sql_file)
     # JDBC has no named-bind support here; substitute the :BATCH_DATE bind with a
     # literal DATE so the pushed-down predicate is identical to the graph's.
-    bound_sql = sql.replace(":BATCH_DATE", f"DATE '{config.batch_date}'")
+    # Re-validate immediately before interpolation so only a strict YYYY-MM-DD
+    # date can ever reach the query (defends against SQL injection).
+    batch_date = validate_batch_date(config.batch_date)
+    bound_sql = sql.replace(":BATCH_DATE", f"DATE '{batch_date}'")
     subquery = f"({bound_sql}) extract_loan_accounts"
 
     reader = (
@@ -184,7 +187,7 @@ def _config_from_args(args: argparse.Namespace) -> JobConfig:
         raise SystemExit("either --config or --batch-date is required")
 
     if args.batch_date:
-        config.batch_date = args.batch_date
+        config.batch_date = validate_batch_date(args.batch_date)
     if args.source_type:
         config.source_type = args.source_type
     if args.staging_root:

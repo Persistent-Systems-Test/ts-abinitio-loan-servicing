@@ -12,13 +12,33 @@ file and/or CLI arguments.
 
 from __future__ import annotations
 
+import datetime
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 SOURCE_SAMPLE = "sample"
 SOURCE_JDBC = "jdbc"
+
+# BATCH_DATE is interpolated into the pushed-down Oracle SQL, so it must be a
+# strict ISO date (YYYY-MM-DD) and nothing else — this closes the SQL-injection
+# vector of an arbitrary string reaching the query.
+_BATCH_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def validate_batch_date(value: str) -> str:
+    """Return ``value`` if it is a valid ``YYYY-MM-DD`` date, else raise."""
+    if not isinstance(value, str) or not _BATCH_DATE_RE.match(value):
+        raise ValueError(
+            f"batch_date must be an ISO date string 'YYYY-MM-DD', got {value!r}"
+        )
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"batch_date is not a valid calendar date: {value!r}") from exc
+    return value
 
 
 @dataclass
@@ -85,6 +105,9 @@ class JobConfig:
     output_format: str = "parquet"
     sample: SampleConfig = field(default_factory=SampleConfig)
     jdbc: JdbcConfig = field(default_factory=JdbcConfig)
+
+    def __post_init__(self) -> None:
+        validate_batch_date(self.batch_date)
 
     @property
     def loan_account_snapshot_path(self) -> str:

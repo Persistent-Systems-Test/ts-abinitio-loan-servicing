@@ -1,0 +1,11 @@
+# Broader demo dataset (pyspark/data/demo) exercising the SQL join + WHERE
+# filters across many scenarios. See pyspark/data/demo/README.md.
+batch_date: "2024-06-30"
+source_type: sample
+staging_root: ./_staging/loan_servicing
+output_format: parquet
+
+sample:
+  loan_account_path: data/demo/loan_account.dat
+  borrower_path: data/demo/borrower.dat
+  loan_product_path: data/demo/loan_product.dat

@@ -10,6 +10,7 @@ if str(PYSPARK_DIR) not in sys.path:
 
 REPO_ROOT = PYSPARK_DIR.parent
 SAMPLE_DIR = REPO_ROOT / "data" / "sample"
+DEMO_DIR = PYSPARK_DIR / "data" / "demo"
 
 
 @pytest.fixture(scope="session")

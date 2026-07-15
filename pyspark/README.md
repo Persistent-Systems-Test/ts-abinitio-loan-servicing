@@ -35,10 +35,26 @@ pyspark/
   config/
     extract_loan_accounts.sample.yaml   # sample-file (local) path
     extract_loan_accounts.jdbc.yaml     # live-Oracle JDBC pushdown path
+  data/demo/                   # broader demo dataset for coverage tests
   tests/
     test_parity.py             # value-for-value parity against data/sample
+    test_demo_data.py          # broader-scenario coverage (data/demo)
+    test_config.py             # config + batch_date validation (SQL-injection guard)
   requirements.txt
 ```
+
+## Demo dataset & test coverage
+
+Beyond the minimal shared `data/sample/*.dat` inputs (left untouched), a broader
+dataset lives in [`data/demo/`](data/demo/README.md) and drives
+`tests/test_demo_data.py`. It covers DELINQUENT inclusion, several excluded
+statuses (CLOSED/PAID_OFF/WRITTEN_OFF), alternate snapshot dates filtered by
+`:BATCH_DATE`, inner-join drops for a missing borrower/product, and decimal edge
+cases (min `15000.50` and max `9999999999999.99` principals).
+
+`batch_date` is validated to a strict `YYYY-MM-DD` before it is interpolated
+into the pushed-down Oracle SQL (`config.validate_batch_date`), so no arbitrary
+string can reach the query.
 
 ## The transform (XFR parity)
 

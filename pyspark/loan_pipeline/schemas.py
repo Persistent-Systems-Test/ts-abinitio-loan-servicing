@@ -116,7 +116,7 @@ SQL_PROJECTION_COLUMNS = [
     "default_interest_rate",
 ]
 
-# The four dimension columns dropped by the REFORMAT (BORROWER_NAME, POSTAL_CODE,
+# The six dimension columns dropped by the REFORMAT (BORROWER_NAME, POSTAL_CODE,
 # RISK_SEGMENT, PRODUCT_CODE, PRODUCT_NAME, DEFAULT_INTEREST_RATE).
 DIMENSION_COLUMNS = [
     "borrower_name",
