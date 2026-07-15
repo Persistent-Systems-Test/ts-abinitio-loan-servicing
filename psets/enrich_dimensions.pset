@@ -1,0 +1,7 @@
+# Parameter set for reference-dimension enrichment.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define BALANCE_CALC_PATH ${AI_STAGING_DIR}/loan_balance_calc/${AS_OF_DATE}
+define ENRICHED_LOAN_PATH ${AI_STAGING_DIR}/loan_enriched/${AS_OF_DATE}
+define TERADATA_REFERENCE_CONNECTION TERADATA_REFERENCE
+define GRAPH_NAME graphs/enrich_dimensions.mp

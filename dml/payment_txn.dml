@@ -1,0 +1,9 @@
+record
+  decimal("12") payment_id;
+  decimal("10") loan_id;
+  date(",") payment_date;
+  decimal("15.2") principal_component;
+  decimal("15.2") interest_component;
+  decimal("15.2") written_off_amount;
+  string("\n") payment_status;
+end;

@@ -1,0 +1,7 @@
+record
+  decimal("10") borrower_id;
+  string(",") borrower_name;
+  string(",") postal_code;
+  string(",") risk_segment;
+  date("\n") borrower_since;
+end;

@@ -1,0 +1,8 @@
+/* Ab Initio transform export: normalize posted Oracle payment transactions. */
+out.payment_id :: in.payment_id;
+out.loan_id :: in.loan_id;
+out.payment_date :: in.payment_date;
+out.principal_component :: in.principal_component;
+out.interest_component :: in.interest_component;
+out.written_off_amount :: if (in.payment_status == "POSTED") in.written_off_amount else 0;
+out.payment_status :: in.payment_status;

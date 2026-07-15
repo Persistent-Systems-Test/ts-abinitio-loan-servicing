@@ -1,0 +1,17 @@
+record
+  decimal("10") loan_id;
+  decimal("10") borrower_id;
+  string(",") borrower_name;
+  string(",") risk_segment;
+  string(",") product_code;
+  string(",") product_name;
+  string(",") branch_code;
+  string(",") branch_region;
+  decimal("15.2") original_principal;
+  decimal("15.2") cumulative_principal_paid;
+  decimal("15.2") accrued_interest;
+  decimal("15.2") written_off_amount;
+  decimal("15.2") outstanding_loan_balance;
+  date(",") balance_as_of_date;
+  string("\n") account_status;
+end;

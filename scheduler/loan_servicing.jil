@@ -1,0 +1,59 @@
+/* AutoSys JIL job box for the synthetic loan-servicing lineage flow. */
+insert_job: BOX_LOAN_SERVICING_DAILY
+job_type: BOX
+owner: etl_demo
+description: "Daily Oracle-to-Teradata loan portfolio mart flow"
+
+insert_job: JOB_EXTRACT_LOAN_ACCOUNTS
+job_type: CMD
+command: "/data/projects/loan_servicing/scripts/run_extract_loan_accounts.ksh"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+
+insert_job: JOB_EXTRACT_PAYMENTS
+job_type: CMD
+command: "/data/projects/loan_servicing/scripts/run_extract_payments.ksh"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+
+insert_job: JOB_CDC_LOAN_BALANCES
+job_type: CMD
+command: "air sandbox run /data/projects/loan_servicing/graphs/cdc_loan_balances.mp -pset /data/projects/loan_servicing/psets/cdc_loan_balances.pset"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+condition: s(JOB_EXTRACT_LOAN_ACCOUNTS)
+
+insert_job: JOB_ROLLUP_PAYMENTS
+job_type: CMD
+command: "air sandbox run /data/projects/loan_servicing/graphs/rollup_payments.mp -pset /data/projects/loan_servicing/psets/rollup_payments.pset"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+condition: s(JOB_EXTRACT_PAYMENTS)
+
+insert_job: JOB_COMPUTE_OUTSTANDING_BALANCE
+job_type: CMD
+command: "air sandbox run /data/projects/loan_servicing/graphs/compute_outstanding_balance.mp -pset /data/projects/loan_servicing/psets/compute_outstanding_balance.pset"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+condition: s(JOB_CDC_LOAN_BALANCES) and s(JOB_ROLLUP_PAYMENTS)
+
+insert_job: JOB_ENRICH_DIMENSIONS
+job_type: CMD
+command: "air sandbox run /data/projects/loan_servicing/graphs/enrich_dimensions.mp -pset /data/projects/loan_servicing/psets/enrich_dimensions.pset"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+condition: s(JOB_COMPUTE_OUTSTANDING_BALANCE)
+
+insert_job: JOB_LOAD_LOAN_PORTFOLIO_MART
+job_type: CMD
+command: "air sandbox run /data/projects/loan_servicing/graphs/load_loan_portfolio_mart.mp -pset /data/projects/loan_servicing/psets/load_loan_portfolio_mart.pset"
+machine: abinitio-sandbox
+owner: etl_demo
+box_name: BOX_LOAN_SERVICING_DAILY
+condition: s(JOB_ENRICH_DIMENSIONS)

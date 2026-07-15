@@ -1,0 +1,21 @@
+/* Ab Initio Reformat transform: multi-hop balance derivation. */
+/* loan_account_snapshot supplies original_principal, annual_interest_rate,
+   origination_date-derived day count, and loan identity. */
+out.loan_id :: acct.loan_id;
+out.borrower_id :: acct.borrower_id;
+out.product_id :: acct.product_id;
+out.branch_id :: acct.branch_id;
+out.original_principal :: acct.original_principal;
+out.cumulative_principal_paid :: payments.cumulative_principal_paid;
+out.written_off_amount :: payments.written_off_amount;
+out.accrued_interest :: round(
+    acct.original_principal
+    * acct.annual_interest_rate
+    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2);
+out.outstanding_loan_balance :: round(
+    out.original_principal
+    - out.cumulative_principal_paid
+    + out.accrued_interest
+    - out.written_off_amount, 2);
+out.balance_as_of_date :: acct.snapshot_date;
+out.account_status :: acct.account_status;

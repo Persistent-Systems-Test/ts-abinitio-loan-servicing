@@ -1,0 +1,8 @@
+# Parameter set for the Teradata reporting-mart load.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define ENRICHED_LOAN_PATH ${AI_STAGING_DIR}/loan_enriched/${AS_OF_DATE}
+define TERADATA_CONNECTION TERADATA_DW
+define TARGET_TABLE LOAN_PORTFOLIO_MART
+define GRAPH_NAME graphs/load_loan_portfolio_mart.mp
+define LOAD_MODE UPSERT

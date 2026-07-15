@@ -1,0 +1,15 @@
+/* Ab Initio transform export: reformat after Oracle LOAN_ACCOUNT join. */
+out.loan_id :: in.loan_id;
+out.borrower_id :: in.borrower_id;
+out.product_id :: in.product_id;
+out.branch_id :: in.branch_id;
+out.original_principal :: in.original_principal;
+out.annual_interest_rate :: in.annual_interest_rate;
+out.term_months :: in.term_months;
+out.origination_date :: in.origination_date;
+out.account_status :: in.account_status;
+out.snapshot_date :: in.snapshot_date;
+out.cumulative_principal_paid :: 0;
+out.cumulative_interest_paid :: 0;
+out.written_off_amount :: 0;
+out.balance_status :: "SNAPSHOT";

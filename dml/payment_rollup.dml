@@ -1,0 +1,7 @@
+record
+  decimal("10") loan_id;
+  decimal("15.2") cumulative_principal_paid;
+  decimal("15.2") cumulative_interest_paid;
+  decimal("15.2") written_off_amount;
+  date("\n") payment_as_of_date;
+end;

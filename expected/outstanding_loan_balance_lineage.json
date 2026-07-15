@@ -1,0 +1,97 @@
+{
+  "target": {
+    "system": "TERADATA_DW",
+    "table": "LOAN_PORTFOLIO_MART",
+    "column": "OUTSTANDING_LOAN_BALANCE"
+  },
+  "formula": "ORIGINAL_PRINCIPAL - CUMULATIVE_PRINCIPAL_PAID + ACCRUED_INTEREST - WRITTEN_OFF_AMOUNT",
+  "nodes": [
+    {
+      "column": "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL",
+      "graph": "extract_loan_accounts",
+      "transform": "xfr/extract_loan_accounts.xfr",
+      "stage_column": "loan_account_snapshot.original_principal"
+    },
+    {
+      "column": "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+      "graph": "extract_payments",
+      "transform": "xfr/extract_payments.xfr",
+      "stage_column": "payment_txn.principal_component"
+    },
+    {
+      "column": "PAYMENT_TXN.PAYMENT_DATE",
+      "graph": "extract_payments",
+      "transform": "xfr/extract_payments.xfr",
+      "stage_column": "payment_txn.payment_date"
+    },
+    {
+      "column": "PAYMENT_TXN.WRITTEN_OFF_AMOUNT",
+      "graph": "extract_payments",
+      "transform": "xfr/extract_payments.xfr",
+      "stage_column": "payment_txn.written_off_amount"
+    },
+    {
+      "column": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE",
+      "graph": "extract_loan_accounts",
+      "transform": "xfr/extract_loan_accounts.xfr",
+      "stage_column": "loan_account_snapshot.annual_interest_rate"
+    },
+    {
+      "column": "LOAN_ACCOUNT.ORIGINATION_DATE",
+      "graph": "extract_loan_accounts",
+      "transform": "xfr/extract_loan_accounts.xfr",
+      "stage_column": "loan_account_snapshot.origination_date"
+    },
+    {
+      "column": "LOAN_ACCOUNT.SNAPSHOT_DATE",
+      "graph": "extract_loan_accounts",
+      "transform": "xfr/extract_loan_accounts.xfr",
+      "stage_column": "loan_account_snapshot.snapshot_date"
+    }
+  ],
+  "hops": [
+    {
+      "graph": "rollup_payments",
+      "transform": "xfr/rollup_payments.xfr",
+      "output": "payment_rollup.cumulative_principal_paid",
+      "inputs": [
+        "payment_txn.loan_id",
+        "payment_txn.principal_component",
+        "payment_txn.payment_date"
+      ]
+    },
+    {
+      "graph": "rollup_payments",
+      "transform": "xfr/rollup_payments.xfr",
+      "output": "payment_rollup.written_off_amount",
+      "inputs": [
+        "payment_txn.loan_id",
+        "payment_txn.written_off_amount"
+      ]
+    },
+    {
+      "graph": "compute_outstanding_balance",
+      "transform": "xfr/compute_outstanding_balance.xfr",
+      "output": "loan_balance_calc.accrued_interest",
+      "formula": "loan_account_snapshot.original_principal * loan_account_snapshot.annual_interest_rate * days_between(loan_account_snapshot.origination_date, loan_account_snapshot.snapshot_date) / 365.0"
+    },
+    {
+      "graph": "compute_outstanding_balance",
+      "transform": "xfr/compute_outstanding_balance.xfr",
+      "output": "loan_balance_calc.outstanding_loan_balance",
+      "formula": "loan_balance_calc.original_principal - loan_balance_calc.cumulative_principal_paid + loan_balance_calc.accrued_interest - loan_balance_calc.written_off_amount"
+    },
+    {
+      "graph": "enrich_dimensions",
+      "transform": "xfr/enrich_dimensions.xfr",
+      "output": "loan_portfolio_mart.outstanding_loan_balance",
+      "input": "loan_balance_calc.outstanding_loan_balance"
+    },
+    {
+      "graph": "load_loan_portfolio_mart",
+      "transform": "xfr/load_loan_portfolio_mart.xfr",
+      "output": "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE",
+      "input": "loan_portfolio_mart.outstanding_loan_balance"
+    }
+  ]
+}

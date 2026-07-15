@@ -1,0 +1,7 @@
+record
+  decimal("10") product_id;
+  string(",") product_code;
+  string(",") product_name;
+  decimal("7.5") default_interest_rate;
+  string("\n") product_category;
+end;

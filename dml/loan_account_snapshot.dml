@@ -1,0 +1,16 @@
+record
+  decimal("10") loan_id;
+  decimal("10") borrower_id;
+  decimal("10") product_id;
+  decimal("10") branch_id;
+  decimal("15.2") original_principal;
+  decimal("7.5") annual_interest_rate;
+  decimal("4") term_months;
+  date(",") origination_date;
+  string(",") account_status;
+  date(",") snapshot_date;
+  decimal("15.2") cumulative_principal_paid;
+  decimal("15.2") cumulative_interest_paid;
+  decimal("15.2") written_off_amount;
+  string("\n") balance_status;
+end;

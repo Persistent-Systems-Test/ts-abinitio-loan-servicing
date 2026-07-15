@@ -1,0 +1,8 @@
+# Parameter set for daily loan-account snapshot CDC.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define PREVIOUS_SNAPSHOT_PATH ${AI_STAGING_DIR}/loan_account/previous
+define CURRENT_SNAPSHOT_PATH ${AI_STAGING_DIR}/loan_account/${AS_OF_DATE}
+define CDC_OUTPUT_PATH ${AI_STAGING_DIR}/loan_account_cdc/${AS_OF_DATE}
+define GRAPH_NAME graphs/cdc_loan_balances.mp
+define KEY_COLUMN loan_id

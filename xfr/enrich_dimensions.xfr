@@ -1,0 +1,18 @@
+/* Ab Initio Join transform against Teradata reference dimensions. */
+out.loan_id :: balance.loan_id;
+out.borrower_id :: balance.borrower_id;
+out.product_id :: balance.product_id;
+out.branch_id :: balance.branch_id;
+out.original_principal :: balance.original_principal;
+out.cumulative_principal_paid :: balance.cumulative_principal_paid;
+out.accrued_interest :: balance.accrued_interest;
+out.written_off_amount :: balance.written_off_amount;
+out.outstanding_loan_balance :: balance.outstanding_loan_balance;
+out.balance_as_of_date :: balance.balance_as_of_date;
+out.borrower_name :: borrower.borrower_name;
+out.risk_segment :: borrower.risk_segment;
+out.product_code :: product.product_code;
+out.product_name :: product.product_name;
+out.branch_code :: branch.branch_code;
+out.branch_region :: branch.branch_region;
+out.account_status :: balance.account_status;

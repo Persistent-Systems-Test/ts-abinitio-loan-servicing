@@ -1,0 +1,16 @@
+/* Ab Initio Output Table mapping to Teradata LOAN_PORTFOLIO_MART. */
+out.loan_id :: in.loan_id;
+out.borrower_id :: in.borrower_id;
+out.borrower_name :: in.borrower_name;
+out.risk_segment :: in.risk_segment;
+out.product_code :: in.product_code;
+out.product_name :: in.product_name;
+out.branch_code :: in.branch_code;
+out.branch_region :: in.branch_region;
+out.original_principal :: in.original_principal;
+out.cumulative_principal_paid :: in.cumulative_principal_paid;
+out.accrued_interest :: in.accrued_interest;
+out.written_off_amount :: in.written_off_amount;
+out.outstanding_loan_balance :: in.outstanding_loan_balance;
+out.balance_as_of_date :: in.balance_as_of_date;
+out.account_status :: in.account_status;

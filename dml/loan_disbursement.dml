@@ -1,0 +1,7 @@
+record
+  decimal("10") disbursement_id;
+  decimal("10") loan_id;
+  decimal("15.2") disbursement_amount;
+  date(",") disbursement_date;
+  string("\n") disbursement_status;
+end;

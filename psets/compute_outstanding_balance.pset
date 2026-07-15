@@ -1,0 +1,8 @@
+# Parameter set for the multi-hop balance derivation.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define LOAN_ACCOUNT_SNAPSHOT_PATH ${AI_STAGING_DIR}/loan_account/${AS_OF_DATE}
+define PAYMENT_ROLLUP_PATH ${AI_STAGING_DIR}/payment_rollup/${AS_OF_DATE}
+define BALANCE_CALC_PATH ${AI_STAGING_DIR}/loan_balance_calc/${AS_OF_DATE}
+define GRAPH_NAME graphs/compute_outstanding_balance.mp
+define BALANCE_FORMULA original_principal-cumulative_principal_paid+accrued_interest-written_off_amount

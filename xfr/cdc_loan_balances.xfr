@@ -1,0 +1,11 @@
+/* Ab Initio Compare Records by Key transform. */
+out.loan_id :: new.loan_id;
+out.original_principal :: new.original_principal;
+out.cumulative_principal_paid :: new.cumulative_principal_paid;
+out.cumulative_interest_paid :: new.cumulative_interest_paid;
+out.written_off_amount :: new.written_off_amount;
+out.annual_interest_rate :: new.annual_interest_rate;
+out.as_of_date :: new.as_of_date;
+out.balance_status :: if (old.loan_id == null) "INSERT"
+                       else if (new.as_of_date > old.as_of_date) "UPDATE"
+                       else "UNCHANGED";

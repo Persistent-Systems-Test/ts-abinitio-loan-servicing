@@ -1,0 +1,7 @@
+# Parameter set for Oracle payment extraction.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define ORACLE_CONNECTION ORACLE_LOAN_SERVICING
+define PAYMENT_STAGING_PATH ${AI_STAGING_DIR}/payment_txn/${AS_OF_DATE}
+define GRAPH_NAME graphs/extract_payments.mp
+define OUTPUT_DML dml/payment_txn.dml

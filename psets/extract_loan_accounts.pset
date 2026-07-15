@@ -1,0 +1,7 @@
+# Parameter set for Oracle loan-account extraction.
+define ENVIRONMENT ${ENVIRONMENT}
+define BATCH_DATE ${BATCH_DATE}
+define ORACLE_CONNECTION ORACLE_LOAN_SERVICING
+define LOAN_ACCOUNT_SNAPSHOT_PATH ${AI_STAGING_DIR}/loan_account/${BATCH_DATE}
+define GRAPH_NAME graphs/extract_loan_accounts.mp
+define OUTPUT_DML dml/loan_account_snapshot.dml

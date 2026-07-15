@@ -1,0 +1,13 @@
+/* Ab Initio Rollup transform keyed by loan_id. */
+/* initialize: first payment in each loan group */
+out.loan_id :: in.loan_id;
+out.cumulative_principal_paid :: in.principal_component;
+out.cumulative_interest_paid :: in.interest_component;
+out.written_off_amount :: in.written_off_amount;
+out.payment_as_of_date :: in.payment_date;
+
+/* accumulate: subsequent payment records */
+out.cumulative_principal_paid :: out.cumulative_principal_paid + in.principal_component;
+out.cumulative_interest_paid :: out.cumulative_interest_paid + in.interest_component;
+out.written_off_amount :: out.written_off_amount + in.written_off_amount;
+out.payment_as_of_date :: max(out.payment_as_of_date, in.payment_date);

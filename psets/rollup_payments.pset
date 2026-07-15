@@ -1,0 +1,7 @@
+# Parameter set for payment aggregation.
+define ENVIRONMENT ${ENVIRONMENT}
+define AS_OF_DATE ${AS_OF_DATE}
+define PAYMENT_STAGING_PATH ${AI_STAGING_DIR}/payment_txn/${AS_OF_DATE}
+define PAYMENT_ROLLUP_PATH ${AI_STAGING_DIR}/payment_rollup/${AS_OF_DATE}
+define GRAPH_NAME graphs/rollup_payments.mp
+define KEY_COLUMN loan_id

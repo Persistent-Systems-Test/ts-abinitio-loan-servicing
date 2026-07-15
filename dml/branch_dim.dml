@@ -1,0 +1,6 @@
+record
+  decimal("10") branch_id;
+  string(",") branch_code;
+  string(",") branch_region;
+  date("\n") effective_date;
+end;
