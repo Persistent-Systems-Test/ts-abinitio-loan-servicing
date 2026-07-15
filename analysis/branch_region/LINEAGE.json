@@ -1,0 +1,276 @@
+{
+  "metadata": {
+    "target_attribute": "TERADATA_DW.LOAN_PORTFOLIO_MART.BRANCH_REGION",
+    "generated_by": "static column-level lineage analysis (attribute-lineage-analysis skill / abinitio-lineage-analysis playbook)",
+    "analysis_type": "static, non-invasive; no live DB, no Ab Initio runtime, no source artifact modified",
+    "estate": "Persistent-Systems-Test/ts-abinitio-loan-servicing"
+  },
+  "target": {
+    "system": "TERADATA_DW",
+    "table": "LOAN_PORTFOLIO_MART",
+    "column": "BRANCH_REGION",
+    "data_type": "VARCHAR(40)",
+    "ddl_ref": "sql/teradata/reference_and_mart.sql",
+    "dml_ref": "dml/loan_portfolio_mart.dml (string(\",\") branch_region)"
+  },
+  "systems": {
+    "source": [
+      {
+        "name": "ORACLE_LOAN_SERVICING",
+        "role": "OLTP source (supplies join key BRANCH_ID only, not the region value)"
+      }
+    ],
+    "reference": [
+      {
+        "name": "TERADATA_REFERENCE",
+        "role": "reference dimensions; supplies the BRANCH_REGION value from BRANCH_DIM"
+      }
+    ],
+    "target": [
+      {
+        "name": "TERADATA_DW",
+        "role": "reporting mart (LOAN_PORTFOLIO_MART)"
+      }
+    ]
+  },
+  "graph_nodes": [
+    {
+      "graph": "extract_loan_accounts",
+      "file": "graphs/extract_loan_accounts.mp",
+      "role": "Oracle extract; supplies branch_id join key (not the region value)"
+    },
+    {
+      "graph": "compute_outstanding_balance",
+      "file": "graphs/compute_outstanding_balance.mp",
+      "role": "carries branch_id forward into the balance-calc record (join key)"
+    },
+    {
+      "graph": "enrich_dimensions",
+      "file": "graphs/enrich_dimensions.mp",
+      "role": "joins balance record to BRANCH_DIM and maps BRANCH_REGION into the mart-shaped record"
+    },
+    {
+      "graph": "load_loan_portfolio_mart",
+      "file": "graphs/load_loan_portfolio_mart.mp",
+      "role": "UPSERT into Teradata LOAN_PORTFOLIO_MART"
+    }
+  ],
+  "table_edges": [
+    {
+      "from": "TERADATA_REFERENCE.BRANCH_DIM",
+      "to": "loan_enriched (dml/loan_portfolio_mart.dml)",
+      "graph": "enrich_dimensions",
+      "component": "branch_reference (INPUT_TABLE) -> enrich_join (JOIN)",
+      "join_keys": [
+        "balance.branch_id = branch.branch_id"
+      ],
+      "other_join_keys": [
+        "loan_id=loan_id",
+        "borrower_id=borrower_id",
+        "product_id=product_id"
+      ],
+      "filters": [
+        "BRANCH_DIM.EFFECTIVE_DATE <= :AS_OF_DATE"
+      ],
+      "sql_file": "sql/teradata/read_reference_dimensions.sql"
+    },
+    {
+      "from": "loan_enriched (dml/loan_portfolio_mart.dml)",
+      "to": "TERADATA_DW.LOAN_PORTFOLIO_MART",
+      "graph": "load_loan_portfolio_mart",
+      "component": "enriched_input (INPUT_FILE) -> mart_output (OUTPUT_TABLE)",
+      "load_mode": "UPSERT",
+      "key": "LOAN_ID"
+    }
+  ],
+  "branch_region_lineage": {
+    "derivation_type": "direct map / carry-forward (no arithmetic, no aggregation, value-invariant)",
+    "source_column_nodes": [
+      {
+        "column": "TERADATA_REFERENCE.BRANCH_DIM.BRANCH_REGION",
+        "graph": "enrich_dimensions",
+        "transform": "xfr/enrich_dimensions.xfr",
+        "stage_column": "branch.branch_region",
+        "kind": "source column (reference dimension)",
+        "evidence": {
+          "graph_component": "branch_reference INPUT_TABLE (database=TERADATA_REFERENCE, table=BRANCH_DIM)",
+          "record_format": "dml/branch_dim.dml (string(\",\") branch_region)",
+          "sql_file": "sql/teradata/read_reference_dimensions.sql",
+          "select": "SELECT BRANCH_ID, BRANCH_CODE, BRANCH_REGION FROM BRANCH_DIM WHERE EFFECTIVE_DATE <= :AS_OF_DATE",
+          "ddl": "sql/teradata/reference_and_mart.sql (BRANCH_REGION VARCHAR(40) NOT NULL)"
+        }
+      }
+    ],
+    "hops": [
+      {
+        "seq": 1,
+        "from": "branch.branch_region (BRANCH_DIM.BRANCH_REGION)",
+        "to": "loan_portfolio_mart.branch_region",
+        "graph": "enrich_dimensions",
+        "graph_file": "graphs/enrich_dimensions.mp",
+        "transform": "xfr/enrich_dimensions.xfr",
+        "expression": "out.branch_region :: branch.branch_region;",
+        "hop_type": "direct map",
+        "stage_column": "loan_portfolio_mart.branch_region",
+        "output_record_format": "dml/loan_portfolio_mart.dml",
+        "join_component": "enrich_join (JOIN)",
+        "join_keys": "loan_id=loan_id, borrower_id=borrower_id, product_id=product_id, branch_id=branch_id",
+        "filters": "BRANCH_DIM.EFFECTIVE_DATE <= :AS_OF_DATE",
+        "notes": "The branch alias resolves via link branch_reference.out -> enrich_join.branch. branch_id join key selects the matching BRANCH_DIM row."
+      },
+      {
+        "seq": 2,
+        "from": "loan_portfolio_mart.branch_region",
+        "to": "TERADATA_DW.LOAN_PORTFOLIO_MART.BRANCH_REGION",
+        "graph": "load_loan_portfolio_mart",
+        "graph_file": "graphs/load_loan_portfolio_mart.mp",
+        "transform": "xfr/load_loan_portfolio_mart.xfr",
+        "expression": "out.branch_region :: in.branch_region;",
+        "hop_type": "load (UPSERT)",
+        "stage_column": "LOAN_PORTFOLIO_MART.BRANCH_REGION",
+        "load_mode": "UPSERT",
+        "key": "LOAN_ID",
+        "insert_sql_target_column": "BRANCH_REGION (bind :BRANCH_REGION)"
+      }
+    ],
+    "hop_count": 2
+  },
+  "join_key_dependency_branch_id": {
+    "purpose": "branch_id selects which BRANCH_DIM row (and thus which BRANCH_REGION) is attached to each loan; it is a dependency of BRANCH_REGION, not its value source",
+    "chain": [
+      {
+        "seq": 1,
+        "from": "ORACLE_LOAN_SERVICING.LOAN_ACCOUNT.BRANCH_ID",
+        "to": "loan_account_snapshot.branch_id",
+        "graph": "extract_loan_accounts",
+        "transform": "xfr/extract_loan_accounts.xfr",
+        "expression": "out.branch_id :: in.branch_id;",
+        "hop_type": "direct map",
+        "sql_file": "sql/oracle/extract_loan_accounts.sql",
+        "select_projection": "la.BRANCH_ID"
+      },
+      {
+        "seq": 2,
+        "from": "loan_account_snapshot.branch_id",
+        "to": "loan_balance_calc.branch_id",
+        "graph": "compute_outstanding_balance",
+        "transform": "xfr/compute_outstanding_balance.xfr",
+        "expression": "out.branch_id :: acct.branch_id;",
+        "hop_type": "carry-forward (direct map)",
+        "notes": "acct alias = account_snapshot_input side of join_account_payments"
+      },
+      {
+        "seq": 3,
+        "from": "loan_balance_calc.branch_id",
+        "match_to": "TERADATA_REFERENCE.BRANCH_DIM.BRANCH_ID",
+        "graph": "enrich_dimensions",
+        "hop_type": "join key (branch_id=branch_id)",
+        "notes": "left balance.branch_id matched against right branch.branch_id in enrich_join"
+      }
+    ]
+  },
+  "runtime_parameters": [
+    {
+      "name": "AS_OF_DATE",
+      "used_in": "enrich_dimensions / load_loan_portfolio_mart",
+      "role": "as-of date; drives BRANCH_DIM effective-date filter (EFFECTIVE_DATE <= :AS_OF_DATE) and staging paths",
+      "source": "psets/enrich_dimensions.pset, psets/load_loan_portfolio_mart.pset",
+      "note": "runtime parameter, not a source column"
+    },
+    {
+      "name": "BATCH_DATE",
+      "used_in": "extract_loan_accounts",
+      "role": "snapshot-date filter for the Oracle extract that supplies branch_id",
+      "note": "runtime parameter, not a source column"
+    },
+    {
+      "name": "ENVIRONMENT",
+      "used_in": "enrich_dimensions / load_loan_portfolio_mart",
+      "role": "environment selector",
+      "note": "runtime parameter"
+    },
+    {
+      "name": "TERADATA_REFERENCE_CONNECTION",
+      "used_in": "enrich_dimensions",
+      "role": "reference-DB connection name (TERADATA_REFERENCE)",
+      "note": "runtime parameter"
+    },
+    {
+      "name": "TERADATA_CONNECTION",
+      "used_in": "load_loan_portfolio_mart",
+      "role": "target-DB connection name (TERADATA_DW)",
+      "note": "runtime parameter"
+    },
+    {
+      "name": "BALANCE_CALC_PATH / ENRICHED_LOAN_PATH",
+      "used_in": "enrich_dimensions / load_loan_portfolio_mart",
+      "role": "intermediate staging file paths",
+      "note": "runtime parameter"
+    }
+  ],
+  "orchestration": {
+    "scheduler": "scheduler/loan_servicing.jil (BOX_LOAN_SERVICING_DAILY)",
+    "relevant_order": [
+      "JOB_EXTRACT_LOAN_ACCOUNTS",
+      "JOB_COMPUTE_OUTSTANDING_BALANCE (condition: CDC and ROLLUP success)",
+      "JOB_ENRICH_DIMENSIONS (condition: s(JOB_COMPUTE_OUTSTANDING_BALANCE))",
+      "JOB_LOAD_LOAN_PORTFOLIO_MART (condition: s(JOB_ENRICH_DIMENSIONS))"
+    ],
+    "wrapper": "scripts/run_loan_balance_flow.ksh",
+    "note": "static reference only; not executed"
+  },
+  "sql_reconciliation": [
+    {
+      "graph": "enrich_dimensions",
+      "component": "branch_reference",
+      "embedded_sql": "SELECT BRANCH_ID, BRANCH_CODE, BRANCH_REGION FROM BRANCH_DIM WHERE EFFECTIVE_DATE <= :AS_OF_DATE",
+      "sql_file": "sql/teradata/read_reference_dimensions.sql",
+      "status": "consistent (embedded SQL matches the branch SELECT in the companion file)"
+    },
+    {
+      "graph": "load_loan_portfolio_mart",
+      "component": "mart_output",
+      "embedded_sql": "INSERT INTO LOAN_PORTFOLIO_MART (... BRANCH_REGION ...) VALUES (... :BRANCH_REGION ...)",
+      "status": "consistent with dml/loan_portfolio_mart.dml and Teradata mart DDL"
+    }
+  ],
+  "limitations_and_unresolved": [
+    {
+      "id": "L1",
+      "type": "reference-data origin",
+      "finding": "BRANCH_REGION originates in the Teradata reference dimension BRANCH_DIM. No graph in this estate loads/populates BRANCH_DIM, so the true upstream source of BRANCH_REGION values is external (assumed pre-loaded reference data). Lineage terminates at BRANCH_DIM.BRANCH_REGION on the source side.",
+      "severity": "informational"
+    },
+    {
+      "id": "L2",
+      "type": "filter-only / unprojected column",
+      "finding": "BRANCH_DIM.EFFECTIVE_DATE exists in dml/branch_dim.dml and the Teradata DDL and is used in the WHERE filter (EFFECTIVE_DATE <= :AS_OF_DATE), but is NOT in the branch SELECT projection and NOT mapped to any mart column. It is a filter dependency only, not a value contributor.",
+      "severity": "informational"
+    },
+    {
+      "id": "L3",
+      "type": "record_format labeling inconsistency",
+      "finding": "extract_loan_accounts labels its INPUT_TABLE record_format as dml/loan_account_snapshot.dml while the REFORMAT input_record_format is dml/loan_account.dml. This affects the branch_id join-key trace only. The XFR in.branch_id maps to the Oracle SELECT column la.BRANCH_ID, so the physical source (LOAN_ACCOUNT.BRANCH_ID) is unambiguous despite the label mismatch.",
+      "severity": "low"
+    },
+    {
+      "id": "L4",
+      "type": "record_format label (side branch, non-impacting)",
+      "finding": "enrich_dimensions product_reference (table PRODUCT_DIM) declares record_format dml/loan_product.dml; no dml/product_dim.dml exists. This is on the product branch, not the branch_region branch, and does not affect BRANCH_REGION lineage.",
+      "severity": "low"
+    },
+    {
+      "id": "L5",
+      "type": "non-impact side branch",
+      "finding": "cdc_loan_balances is an unconsumed side branch and does not participate in the BRANCH_REGION chain.",
+      "severity": "informational"
+    }
+  ],
+  "answer_key_cross_check": {
+    "answer_key": "expected/outstanding_loan_balance_lineage.json",
+    "applicability": "The answer key targets LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE, not BRANCH_REGION. Its 7-source-node / 6-hop checks do NOT apply to this attribute.",
+    "shared_structure": "The final two hops of this chain use the same graphs/transforms as the answer key's terminal hops: enrich_dimensions (xfr/enrich_dimensions.xfr) -> load_loan_portfolio_mart (xfr/load_loan_portfolio_mart.xfr). The mart-shaped intermediate record dml/loan_portfolio_mart.dml and the UPSERT load are shared. This agrees with the answer key's enrich/load hop structure.",
+    "validator": "python tools/validate_expected_lineage.py -> 'expected lineage answer key is structurally valid' (answer key not modified)",
+    "structural_self_check": "Every cited graph/XFR/DML/SQL/PSET path resolves on disk; every hop is backed by a quoted expression or an INPUT_TABLE SELECT/link statement (see hops[].expression and evidence blocks)."
+  }
+}
