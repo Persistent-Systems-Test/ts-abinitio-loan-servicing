@@ -1,0 +1,501 @@
+{
+  "target": {
+    "system": "TERADATA_DW",
+    "table": "LOAN_PORTFOLIO_MART",
+    "column": "OUTSTANDING_LOAN_BALANCE"
+  },
+  "formula": "ORIGINAL_PRINCIPAL - CUMULATIVE_PRINCIPAL_PAID + ACCRUED_INTEREST - WRITTEN_OFF_AMOUNT",
+  "source_columns": [
+    "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL",
+    "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+    "PAYMENT_TXN.WRITTEN_OFF_AMOUNT",
+    "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE",
+    "LOAN_ACCOUNT.ORIGINATION_DATE",
+    "LOAN_ACCOUNT.SNAPSHOT_DATE"
+  ],
+  "formulas": {
+    "loan_balance_calc.accrued_interest": "round(\n    acct.original_principal\n    * acct.annual_interest_rate\n    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2)",
+    "loan_balance_calc.outstanding_loan_balance": "round(\n    out.original_principal\n    - out.cumulative_principal_paid\n    + out.accrued_interest\n    - out.written_off_amount, 2)"
+  },
+  "nodes": [
+    {
+      "id": "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_loan_accounts.sql"
+    },
+    {
+      "id": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_loan_accounts.sql"
+    },
+    {
+      "id": "LOAN_ACCOUNT.ORIGINATION_DATE",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_loan_accounts.sql"
+    },
+    {
+      "id": "LOAN_ACCOUNT.SNAPSHOT_DATE",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_loan_accounts.sql"
+    },
+    {
+      "id": "loan_account.original_principal",
+      "stage": "extract_loan_accounts input record",
+      "artifact": "graphs/extract_loan_accounts.mp; dml/loan_account.dml"
+    },
+    {
+      "id": "loan_account.annual_interest_rate",
+      "stage": "extract_loan_accounts input record",
+      "artifact": "graphs/extract_loan_accounts.mp; dml/loan_account.dml"
+    },
+    {
+      "id": "loan_account.origination_date",
+      "stage": "extract_loan_accounts input record",
+      "artifact": "graphs/extract_loan_accounts.mp; dml/loan_account.dml"
+    },
+    {
+      "id": "loan_account.snapshot_date",
+      "stage": "extract_loan_accounts input record",
+      "artifact": "graphs/extract_loan_accounts.mp; dml/loan_account.dml"
+    },
+    {
+      "id": "loan_account_snapshot.original_principal",
+      "stage": "extract_loan_accounts output/staging",
+      "artifact": "graphs/extract_loan_accounts.mp; xfr/extract_loan_accounts.xfr; dml/loan_account_snapshot.dml"
+    },
+    {
+      "id": "loan_account_snapshot.annual_interest_rate",
+      "stage": "extract_loan_accounts output/staging",
+      "artifact": "graphs/extract_loan_accounts.mp; xfr/extract_loan_accounts.xfr; dml/loan_account_snapshot.dml"
+    },
+    {
+      "id": "loan_account_snapshot.origination_date",
+      "stage": "extract_loan_accounts output/staging",
+      "artifact": "graphs/extract_loan_accounts.mp; xfr/extract_loan_accounts.xfr; dml/loan_account_snapshot.dml"
+    },
+    {
+      "id": "loan_account_snapshot.snapshot_date",
+      "stage": "extract_loan_accounts output/staging",
+      "artifact": "graphs/extract_loan_accounts.mp; xfr/extract_loan_accounts.xfr; dml/loan_account_snapshot.dml"
+    },
+    {
+      "id": "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_payments.sql"
+    },
+    {
+      "id": "PAYMENT_TXN.WRITTEN_OFF_AMOUNT",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_payments.sql"
+    },
+    {
+      "id": "PAYMENT_TXN.PAYMENT_DATE",
+      "stage": "Oracle source",
+      "artifact": "sql/oracle/extract_payments.sql"
+    },
+    {
+      "id": "payment_txn.principal_component",
+      "stage": "extract_payments output/payment staging",
+      "artifact": "graphs/extract_payments.mp; xfr/extract_payments.xfr; dml/payment_txn.dml"
+    },
+    {
+      "id": "payment_txn.written_off_amount",
+      "stage": "extract_payments output/payment staging",
+      "artifact": "graphs/extract_payments.mp; xfr/extract_payments.xfr; dml/payment_txn.dml"
+    },
+    {
+      "id": "payment_txn.payment_date",
+      "stage": "extract_payments output/payment staging",
+      "artifact": "graphs/extract_payments.mp; xfr/extract_payments.xfr; dml/payment_txn.dml"
+    },
+    {
+      "id": "payment_txn.loan_id",
+      "stage": "extract_payments output/payment staging",
+      "artifact": "graphs/extract_payments.mp; xfr/extract_payments.xfr; dml/payment_txn.dml"
+    },
+    {
+      "id": "payment_rollup.loan_id",
+      "stage": "rollup_payments output/staging",
+      "artifact": "graphs/rollup_payments.mp; xfr/rollup_payments.xfr; dml/payment_rollup.dml"
+    },
+    {
+      "id": "payment_rollup.cumulative_principal_paid",
+      "stage": "rollup_payments output/staging",
+      "artifact": "graphs/rollup_payments.mp; xfr/rollup_payments.xfr; dml/payment_rollup.dml"
+    },
+    {
+      "id": "payment_rollup.written_off_amount",
+      "stage": "rollup_payments output/staging",
+      "artifact": "graphs/rollup_payments.mp; xfr/rollup_payments.xfr; dml/payment_rollup.dml"
+    },
+    {
+      "id": "payment_rollup.payment_as_of_date",
+      "stage": "rollup_payments output/staging",
+      "artifact": "graphs/rollup_payments.mp; xfr/rollup_payments.xfr; dml/payment_rollup.dml"
+    },
+    {
+      "id": "loan_balance_calc.original_principal",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_balance_calc.cumulative_principal_paid",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_balance_calc.written_off_amount",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_balance_calc.accrued_interest",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_balance_calc.outstanding_loan_balance",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_balance_calc.balance_as_of_date",
+      "stage": "compute_outstanding_balance output/staging",
+      "artifact": "graphs/compute_outstanding_balance.mp; xfr/compute_outstanding_balance.xfr; dml/loan_balance_calc.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.original_principal",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.cumulative_principal_paid",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.accrued_interest",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.written_off_amount",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.outstanding_loan_balance",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "loan_portfolio_mart.balance_as_of_date",
+      "stage": "enrich_dimensions output/enriched staging",
+      "artifact": "graphs/enrich_dimensions.mp; xfr/enrich_dimensions.xfr; dml/loan_portfolio_mart.dml"
+    },
+    {
+      "id": "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE",
+      "stage": "Teradata target",
+      "artifact": "graphs/load_loan_portfolio_mart.mp; xfr/load_loan_portfolio_mart.xfr; sql/teradata/reference_and_mart.sql"
+    }
+  ],
+  "lineage_paths": {
+    "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL": [
+      "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL",
+      "loan_account.original_principal",
+      "loan_account_snapshot.original_principal",
+      "loan_balance_calc.original_principal",
+      "loan_balance_calc.accrued_interest",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ],
+    "PAYMENT_TXN.PRINCIPAL_COMPONENT": [
+      "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+      "payment_txn.principal_component",
+      "payment_rollup.cumulative_principal_paid",
+      "loan_balance_calc.cumulative_principal_paid",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ],
+    "PAYMENT_TXN.WRITTEN_OFF_AMOUNT": [
+      "PAYMENT_TXN.WRITTEN_OFF_AMOUNT",
+      "payment_txn.written_off_amount",
+      "payment_rollup.written_off_amount",
+      "loan_balance_calc.written_off_amount",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ],
+    "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE": [
+      "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE",
+      "loan_account.annual_interest_rate",
+      "loan_account_snapshot.annual_interest_rate",
+      "loan_balance_calc.accrued_interest",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ],
+    "LOAN_ACCOUNT.ORIGINATION_DATE": [
+      "LOAN_ACCOUNT.ORIGINATION_DATE",
+      "loan_account.origination_date",
+      "loan_account_snapshot.origination_date",
+      "loan_balance_calc.accrued_interest",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ],
+    "LOAN_ACCOUNT.SNAPSHOT_DATE": [
+      "LOAN_ACCOUNT.SNAPSHOT_DATE",
+      "loan_account.snapshot_date",
+      "loan_account_snapshot.snapshot_date",
+      "loan_balance_calc.accrued_interest",
+      "loan_balance_calc.outstanding_loan_balance",
+      "loan_portfolio_mart.outstanding_loan_balance",
+      "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE"
+    ]
+  },
+  "edges": [
+    {
+      "from": "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL",
+      "to": "loan_account.original_principal",
+      "expression": "in.original_principal",
+      "graph": "extract_loan_accounts",
+      "artifact": "sql/oracle/extract_loan_accounts.sql; graphs/extract_loan_accounts.mp"
+    },
+    {
+      "from": "loan_account.original_principal",
+      "to": "loan_account_snapshot.original_principal",
+      "expression": "out.original_principal :: in.original_principal;",
+      "graph": "extract_loan_accounts",
+      "artifact": "xfr/extract_loan_accounts.xfr"
+    },
+    {
+      "from": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE",
+      "to": "loan_account.annual_interest_rate",
+      "expression": "in.annual_interest_rate",
+      "graph": "extract_loan_accounts",
+      "artifact": "sql/oracle/extract_loan_accounts.sql; graphs/extract_loan_accounts.mp"
+    },
+    {
+      "from": "loan_account.annual_interest_rate",
+      "to": "loan_account_snapshot.annual_interest_rate",
+      "expression": "out.annual_interest_rate :: in.annual_interest_rate;",
+      "graph": "extract_loan_accounts",
+      "artifact": "xfr/extract_loan_accounts.xfr"
+    },
+    {
+      "from": "LOAN_ACCOUNT.ORIGINATION_DATE",
+      "to": "loan_account.origination_date",
+      "expression": "in.origination_date",
+      "graph": "extract_loan_accounts",
+      "artifact": "sql/oracle/extract_loan_accounts.sql; graphs/extract_loan_accounts.mp"
+    },
+    {
+      "from": "loan_account.origination_date",
+      "to": "loan_account_snapshot.origination_date",
+      "expression": "out.origination_date :: in.origination_date;",
+      "graph": "extract_loan_accounts",
+      "artifact": "xfr/extract_loan_accounts.xfr"
+    },
+    {
+      "from": "LOAN_ACCOUNT.SNAPSHOT_DATE",
+      "to": "loan_account.snapshot_date",
+      "expression": "in.snapshot_date",
+      "graph": "extract_loan_accounts",
+      "artifact": "sql/oracle/extract_loan_accounts.sql; graphs/extract_loan_accounts.mp"
+    },
+    {
+      "from": "loan_account.snapshot_date",
+      "to": "loan_account_snapshot.snapshot_date",
+      "expression": "out.snapshot_date :: in.snapshot_date;",
+      "graph": "extract_loan_accounts",
+      "artifact": "xfr/extract_loan_accounts.xfr"
+    },
+    {
+      "from": "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+      "to": "payment_txn.principal_component",
+      "expression": "out.principal_component :: in.principal_component;",
+      "graph": "extract_payments",
+      "artifact": "sql/oracle/extract_payments.sql; xfr/extract_payments.xfr"
+    },
+    {
+      "from": "PAYMENT_TXN.WRITTEN_OFF_AMOUNT",
+      "to": "payment_txn.written_off_amount",
+      "expression": "out.written_off_amount :: if (in.payment_status == \"POSTED\") in.written_off_amount else 0;",
+      "graph": "extract_payments",
+      "artifact": "sql/oracle/extract_payments.sql; xfr/extract_payments.xfr"
+    },
+    {
+      "from": "PAYMENT_TXN.PAYMENT_DATE",
+      "to": "payment_txn.payment_date",
+      "expression": "out.payment_date :: in.payment_date;",
+      "graph": "extract_payments",
+      "artifact": "xfr/extract_payments.xfr"
+    },
+    {
+      "from": "payment_txn.principal_component",
+      "to": "payment_rollup.cumulative_principal_paid",
+      "expression": "out.cumulative_principal_paid :: in.principal_component; out.cumulative_principal_paid :: out.cumulative_principal_paid + in.principal_component;",
+      "graph": "rollup_payments",
+      "artifact": "xfr/rollup_payments.xfr"
+    },
+    {
+      "from": "payment_txn.loan_id",
+      "to": "payment_rollup.cumulative_principal_paid",
+      "expression": "ROLLUP key/group input: loan_id",
+      "graph": "rollup_payments",
+      "artifact": "graphs/rollup_payments.mp; xfr/rollup_payments.xfr",
+      "role": "group key"
+    },
+    {
+      "from": "payment_txn.payment_date",
+      "to": "payment_rollup.cumulative_principal_paid",
+      "expression": "SORT key input: loan_id, payment_date, payment_id",
+      "graph": "rollup_payments",
+      "artifact": "graphs/rollup_payments.mp",
+      "role": "ordering key"
+    },
+    {
+      "from": "payment_txn.written_off_amount",
+      "to": "payment_rollup.written_off_amount",
+      "expression": "out.written_off_amount :: in.written_off_amount; out.written_off_amount :: out.written_off_amount + in.written_off_amount;",
+      "graph": "rollup_payments",
+      "artifact": "xfr/rollup_payments.xfr"
+    },
+    {
+      "from": "payment_txn.payment_date",
+      "to": "payment_rollup.payment_as_of_date",
+      "expression": "out.payment_as_of_date :: in.payment_date; out.payment_as_of_date :: max(out.payment_as_of_date, in.payment_date);",
+      "graph": "rollup_payments",
+      "artifact": "xfr/rollup_payments.xfr"
+    },
+    {
+      "from": "payment_txn.loan_id",
+      "to": "payment_rollup.loan_id",
+      "expression": "out.loan_id :: in.loan_id;",
+      "graph": "rollup_payments",
+      "artifact": "xfr/rollup_payments.xfr"
+    },
+    {
+      "from": "loan_account_snapshot.original_principal",
+      "to": "loan_balance_calc.original_principal",
+      "expression": "out.original_principal :: acct.original_principal;",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "payment_rollup.cumulative_principal_paid",
+      "to": "loan_balance_calc.cumulative_principal_paid",
+      "expression": "out.cumulative_principal_paid :: payments.cumulative_principal_paid;",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "payment_rollup.written_off_amount",
+      "to": "loan_balance_calc.written_off_amount",
+      "expression": "out.written_off_amount :: payments.written_off_amount;",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_account_snapshot.origination_date",
+      "to": "loan_balance_calc.accrued_interest",
+      "expression": "out.accrued_interest :: round(\n    acct.original_principal\n    * acct.annual_interest_rate\n    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.original_principal",
+      "to": "loan_balance_calc.accrued_interest",
+      "expression": "out.accrued_interest :: round(\n    acct.original_principal\n    * acct.annual_interest_rate\n    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_account_snapshot.annual_interest_rate",
+      "to": "loan_balance_calc.accrued_interest",
+      "expression": "out.accrued_interest :: round(\n    acct.original_principal\n    * acct.annual_interest_rate\n    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_account_snapshot.snapshot_date",
+      "to": "loan_balance_calc.accrued_interest",
+      "expression": "out.accrued_interest :: round(\n    acct.original_principal\n    * acct.annual_interest_rate\n    * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.original_principal",
+      "to": "loan_balance_calc.outstanding_loan_balance",
+      "expression": "out.outstanding_loan_balance :: round(\n    out.original_principal\n    - out.cumulative_principal_paid\n    + out.accrued_interest\n    - out.written_off_amount, 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.cumulative_principal_paid",
+      "to": "loan_balance_calc.outstanding_loan_balance",
+      "expression": "out.outstanding_loan_balance :: round(\n    out.original_principal\n    - out.cumulative_principal_paid\n    + out.accrued_interest\n    - out.written_off_amount, 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.accrued_interest",
+      "to": "loan_balance_calc.outstanding_loan_balance",
+      "expression": "out.outstanding_loan_balance :: round(\n    out.original_principal\n    - out.cumulative_principal_paid\n    + out.accrued_interest\n    - out.written_off_amount, 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.written_off_amount",
+      "to": "loan_balance_calc.outstanding_loan_balance",
+      "expression": "out.outstanding_loan_balance :: round(\n    out.original_principal\n    - out.cumulative_principal_paid\n    + out.accrued_interest\n    - out.written_off_amount, 2);",
+      "graph": "compute_outstanding_balance",
+      "artifact": "xfr/compute_outstanding_balance.xfr"
+    },
+    {
+      "from": "loan_balance_calc.outstanding_loan_balance",
+      "to": "loan_portfolio_mart.outstanding_loan_balance",
+      "expression": "out.outstanding_loan_balance :: balance.outstanding_loan_balance;",
+      "graph": "enrich_dimensions",
+      "artifact": "xfr/enrich_dimensions.xfr"
+    },
+    {
+      "from": "loan_balance_calc.original_principal",
+      "to": "loan_portfolio_mart.original_principal",
+      "expression": "out.original_principal :: balance.original_principal;",
+      "graph": "enrich_dimensions",
+      "artifact": "xfr/enrich_dimensions.xfr"
+    },
+    {
+      "from": "loan_balance_calc.cumulative_principal_paid",
+      "to": "loan_portfolio_mart.cumulative_principal_paid",
+      "expression": "out.cumulative_principal_paid :: balance.cumulative_principal_paid;",
+      "graph": "enrich_dimensions",
+      "artifact": "xfr/enrich_dimensions.xfr"
+    },
+    {
+      "from": "loan_balance_calc.accrued_interest",
+      "to": "loan_portfolio_mart.accrued_interest",
+      "expression": "out.accrued_interest :: balance.accrued_interest;",
+      "graph": "enrich_dimensions",
+      "artifact": "xfr/enrich_dimensions.xfr"
+    },
+    {
+      "from": "loan_balance_calc.written_off_amount",
+      "to": "loan_portfolio_mart.written_off_amount",
+      "expression": "out.written_off_amount :: balance.written_off_amount;",
+      "graph": "enrich_dimensions",
+      "artifact": "xfr/enrich_dimensions.xfr"
+    },
+    {
+      "from": "loan_portfolio_mart.outstanding_loan_balance",
+      "to": "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE",
+      "expression": "out.outstanding_loan_balance :: in.outstanding_loan_balance;",
+      "graph": "load_loan_portfolio_mart",
+      "artifact": "xfr/load_loan_portfolio_mart.xfr; graphs/load_loan_portfolio_mart.mp"
+    }
+  ]
+}
