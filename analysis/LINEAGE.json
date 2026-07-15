@@ -1,0 +1,116 @@
+{
+  "metadata": {
+    "target_attribute": "TERADATA_DW.LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE",
+    "generated_by": "static analysis of checked-in Ab Initio graph/xfr/dml/sql/pset/jil artifacts (no live DB, no Ab Initio runtime)",
+    "analysis_type": "static source-to-target column-level lineage and impact analysis",
+    "estate": "synthetic BFSI retail loan-servicing (Oracle OLTP -> Ab Initio -> Teradata mart)",
+    "formula": "OUTSTANDING_LOAN_BALANCE = ORIGINAL_PRINCIPAL - CUMULATIVE_PRINCIPAL_PAID + ACCRUED_INTEREST - WRITTEN_OFF_AMOUNT"
+  },
+  "systems": {
+    "source": {
+      "name": "ORACLE_LOAN_SERVICING",
+      "type": "Oracle OLTP",
+      "tables": ["LOAN_ACCOUNT", "BORROWER", "LOAN_PRODUCT", "PAYMENT_TXN", "LOAN_DISBURSEMENT"]
+    },
+    "reference": {
+      "name": "TERADATA_REFERENCE",
+      "type": "Teradata reference dimensions",
+      "tables": ["BRANCH_DIM", "PRODUCT_DIM", "RATE_INDEX"]
+    },
+    "target": {
+      "name": "TERADATA_DW",
+      "type": "Teradata reporting mart",
+      "tables": ["LOAN_PORTFOLIO_MART"]
+    },
+    "intermediate_staging": {
+      "name": "AI_STAGING_DIR",
+      "type": "Ab Initio flat-file staging",
+      "records": ["loan_account_snapshot", "payment_txn (normalized)", "payment_rollup", "loan_balance_calc", "loan_portfolio_mart (pre-load)"]
+    }
+  },
+  "graph_nodes": [
+    {"graph": "extract_loan_accounts", "pset": "psets/extract_loan_accounts.pset", "components": ["oracle_input_loan_accounts (INPUT_TABLE)", "reformat_account_snapshot (REFORMAT)", "staging_output (OUTPUT_FILE)"], "transform": "xfr/extract_loan_accounts.xfr", "reads": "ORACLE_LOAN_SERVICING.LOAN_ACCOUNT (joined to BORROWER, LOAN_PRODUCT)", "writes": "loan_account_snapshot"},
+    {"graph": "extract_payments", "pset": "psets/extract_payments.pset", "components": ["oracle_input_payment_txn (INPUT_TABLE)", "normalize_posted_payments (REFORMAT)", "payment_staging_output (OUTPUT_FILE)"], "transform": "xfr/extract_payments.xfr", "reads": "ORACLE_LOAN_SERVICING.PAYMENT_TXN", "writes": "payment_txn (normalized)"},
+    {"graph": "cdc_loan_balances", "pset": "psets/cdc_loan_balances.pset", "components": ["previous_snapshot (INPUT_FILE)", "current_snapshot (INPUT_FILE)", "compare_by_key (COMPARE_RECORDS_BY_KEY)", "cdc_output (OUTPUT_FILE)"], "transform": "xfr/cdc_loan_balances.xfr", "reads": "loan_account_snapshot (previous + current)", "writes": "loan_account_cdc", "note": "UNCONSUMED side branch; not on the OUTSTANDING_LOAN_BALANCE path (see limitations_and_unresolved)"},
+    {"graph": "rollup_payments", "pset": "psets/rollup_payments.pset", "components": ["payment_input (INPUT_FILE)", "sort_by_loan (SORT)", "payment_rollup (ROLLUP)", "rollup_output (OUTPUT_FILE)"], "transform": "xfr/rollup_payments.xfr", "reads": "payment_txn (normalized)", "writes": "payment_rollup", "rollup_key": "loan_id", "sort_key": "loan_id, payment_date, payment_id"},
+    {"graph": "compute_outstanding_balance", "pset": "psets/compute_outstanding_balance.pset", "components": ["account_snapshot_input (INPUT_FILE)", "payment_rollup_input (INPUT_FILE)", "join_account_payments (JOIN, left_outer, key loan_id)", "balance_reformat (REFORMAT)", "balance_output (OUTPUT_FILE)"], "transform": "xfr/compute_outstanding_balance.xfr", "reads": "loan_account_snapshot + payment_rollup", "writes": "loan_balance_calc"},
+    {"graph": "enrich_dimensions", "pset": "psets/enrich_dimensions.pset", "components": ["balance_input (INPUT_FILE)", "borrower_input (INPUT_TABLE)", "product_reference (INPUT_TABLE)", "branch_reference (INPUT_TABLE)", "enrich_join (JOIN)", "enriched_output (OUTPUT_FILE)"], "transform": "xfr/enrich_dimensions.xfr", "reads": "loan_balance_calc + BORROWER + PRODUCT_DIM + BRANCH_DIM", "writes": "loan_portfolio_mart (pre-load)"},
+    {"graph": "load_loan_portfolio_mart", "pset": "psets/load_loan_portfolio_mart.pset", "components": ["enriched_input (INPUT_FILE)", "mart_output (OUTPUT_TABLE, UPSERT, key LOAN_ID)"], "transform": "xfr/load_loan_portfolio_mart.xfr", "reads": "loan_portfolio_mart (pre-load)", "writes": "TERADATA_DW.LOAN_PORTFOLIO_MART"}
+  ],
+  "table_edges": [
+    {"from": "ORACLE_LOAN_SERVICING.LOAN_ACCOUNT", "to": "loan_account_snapshot", "graph": "extract_loan_accounts", "join_keys": ["BORROWER.BORROWER_ID = LOAN_ACCOUNT.BORROWER_ID", "LOAN_PRODUCT.PRODUCT_ID = LOAN_ACCOUNT.PRODUCT_ID"], "filters": ["LOAN_ACCOUNT.SNAPSHOT_DATE = :BATCH_DATE", "LOAN_ACCOUNT.ACCOUNT_STATUS IN ('OPEN','DELINQUENT')"], "bind_params": [":BATCH_DATE"]},
+    {"from": "ORACLE_LOAN_SERVICING.PAYMENT_TXN", "to": "payment_txn (normalized)", "graph": "extract_payments", "join_keys": [], "filters": ["PAYMENT_DATE <= :AS_OF_DATE", "PAYMENT_STATUS = 'POSTED'"], "bind_params": [":AS_OF_DATE"]},
+    {"from": "payment_txn (normalized)", "to": "payment_rollup", "graph": "rollup_payments", "join_keys": ["group by loan_id"], "filters": [], "bind_params": []},
+    {"from": "loan_account_snapshot + payment_rollup", "to": "loan_balance_calc", "graph": "compute_outstanding_balance", "join_keys": ["loan_id (left_outer: account_snapshot left, payment_rollup right)"], "filters": [], "bind_params": []},
+    {"from": "loan_balance_calc + BORROWER + PRODUCT_DIM + BRANCH_DIM", "to": "loan_portfolio_mart (pre-load)", "graph": "enrich_dimensions", "join_keys": ["loan_id=loan_id", "borrower_id=borrower_id", "product_id=product_id", "branch_id=branch_id"], "filters": ["BRANCH_DIM.EFFECTIVE_DATE <= :AS_OF_DATE"], "bind_params": [":AS_OF_DATE"]},
+    {"from": "loan_portfolio_mart (pre-load)", "to": "TERADATA_DW.LOAN_PORTFOLIO_MART", "graph": "load_loan_portfolio_mart", "join_keys": [], "filters": [], "bind_params": ["all mart columns bound as :COLUMN"], "load_mode": "UPSERT", "load_key": "LOAN_ID"}
+  ],
+  "outstanding_loan_balance_lineage": {
+    "target": {"system": "TERADATA_DW", "table": "LOAN_PORTFOLIO_MART", "column": "OUTSTANDING_LOAN_BALANCE"},
+    "formula": "ORIGINAL_PRINCIPAL - CUMULATIVE_PRINCIPAL_PAID + ACCRUED_INTEREST - WRITTEN_OFF_AMOUNT",
+    "source_column_nodes": [
+      {"column": "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.original_principal"},
+      {"column": "PAYMENT_TXN.PRINCIPAL_COMPONENT", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.principal_component"},
+      {"column": "PAYMENT_TXN.PAYMENT_DATE", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.payment_date"},
+      {"column": "PAYMENT_TXN.WRITTEN_OFF_AMOUNT", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.written_off_amount"},
+      {"column": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.annual_interest_rate"},
+      {"column": "LOAN_ACCOUNT.ORIGINATION_DATE", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.origination_date"},
+      {"column": "LOAN_ACCOUNT.SNAPSHOT_DATE", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.snapshot_date"}
+    ],
+    "column_edges": [
+      {"from": "LOAN_ACCOUNT.ORIGINAL_PRINCIPAL", "to": "loan_account_snapshot.original_principal", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.original_principal", "hop_type": "direct map", "rule": "out.original_principal :: in.original_principal"},
+      {"from": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE", "to": "loan_account_snapshot.annual_interest_rate", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.annual_interest_rate", "hop_type": "direct map", "rule": "out.annual_interest_rate :: in.annual_interest_rate"},
+      {"from": "LOAN_ACCOUNT.ORIGINATION_DATE", "to": "loan_account_snapshot.origination_date", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.origination_date", "hop_type": "direct map", "rule": "out.origination_date :: in.origination_date"},
+      {"from": "LOAN_ACCOUNT.SNAPSHOT_DATE", "to": "loan_account_snapshot.snapshot_date", "graph": "extract_loan_accounts", "transform": "xfr/extract_loan_accounts.xfr", "stage_column": "loan_account_snapshot.snapshot_date", "hop_type": "direct map", "rule": "out.snapshot_date :: in.snapshot_date"},
+      {"from": "PAYMENT_TXN.PRINCIPAL_COMPONENT", "to": "payment_txn.principal_component", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.principal_component", "hop_type": "direct map", "rule": "out.principal_component :: in.principal_component"},
+      {"from": "PAYMENT_TXN.PAYMENT_DATE", "to": "payment_txn.payment_date", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.payment_date", "hop_type": "direct map", "rule": "out.payment_date :: in.payment_date"},
+      {"from": "PAYMENT_TXN.WRITTEN_OFF_AMOUNT", "to": "payment_txn.written_off_amount", "graph": "extract_payments", "transform": "xfr/extract_payments.xfr", "stage_column": "payment_txn.written_off_amount", "hop_type": "conditional map", "rule": "out.written_off_amount :: if (in.payment_status == \"POSTED\") in.written_off_amount else 0"},
+      {"from": "payment_txn.principal_component", "to": "payment_rollup.cumulative_principal_paid", "graph": "rollup_payments", "transform": "xfr/rollup_payments.xfr", "stage_column": "payment_rollup.cumulative_principal_paid", "hop_type": "aggregation (rollup)", "rule": "init: out.cumulative_principal_paid :: in.principal_component; accumulate: out.cumulative_principal_paid :: out.cumulative_principal_paid + in.principal_component (grouped by loan_id)"},
+      {"from": "payment_txn.payment_date", "to": "payment_rollup.cumulative_principal_paid", "graph": "rollup_payments", "transform": "xfr/rollup_payments.xfr", "stage_column": "payment_rollup.cumulative_principal_paid", "hop_type": "ordering key", "rule": "rollup sort/order key: SORT key loan_id, payment_date, payment_id; also out.payment_as_of_date :: max(out.payment_as_of_date, in.payment_date)"},
+      {"from": "payment_txn.written_off_amount", "to": "payment_rollup.written_off_amount", "graph": "rollup_payments", "transform": "xfr/rollup_payments.xfr", "stage_column": "payment_rollup.written_off_amount", "hop_type": "aggregation (rollup)", "rule": "init: out.written_off_amount :: in.written_off_amount; accumulate: out.written_off_amount :: out.written_off_amount + in.written_off_amount (grouped by loan_id)"},
+      {"from": "loan_account_snapshot.original_principal", "to": "loan_balance_calc.original_principal", "graph": "compute_outstanding_balance", "transform": "xfr/compute_outstanding_balance.xfr", "stage_column": "loan_balance_calc.original_principal", "hop_type": "carry-forward", "rule": "out.original_principal :: acct.original_principal (acct = left JOIN port = loan_account_snapshot)"},
+      {"from": "payment_rollup.cumulative_principal_paid", "to": "loan_balance_calc.cumulative_principal_paid", "graph": "compute_outstanding_balance", "transform": "xfr/compute_outstanding_balance.xfr", "stage_column": "loan_balance_calc.cumulative_principal_paid", "hop_type": "carry-forward", "rule": "out.cumulative_principal_paid :: payments.cumulative_principal_paid (payments = right JOIN port = payment_rollup)"},
+      {"from": "payment_rollup.written_off_amount", "to": "loan_balance_calc.written_off_amount", "graph": "compute_outstanding_balance", "transform": "xfr/compute_outstanding_balance.xfr", "stage_column": "loan_balance_calc.written_off_amount", "hop_type": "carry-forward", "rule": "out.written_off_amount :: payments.written_off_amount"},
+      {"from": ["loan_account_snapshot.original_principal", "loan_account_snapshot.annual_interest_rate", "loan_account_snapshot.origination_date", "loan_account_snapshot.snapshot_date"], "to": "loan_balance_calc.accrued_interest", "graph": "compute_outstanding_balance", "transform": "xfr/compute_outstanding_balance.xfr", "stage_column": "loan_balance_calc.accrued_interest", "hop_type": "arithmetic derivation", "formula": "round(acct.original_principal * acct.annual_interest_rate * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2)"},
+      {"from": ["loan_balance_calc.original_principal", "loan_balance_calc.cumulative_principal_paid", "loan_balance_calc.accrued_interest", "loan_balance_calc.written_off_amount"], "to": "loan_balance_calc.outstanding_loan_balance", "graph": "compute_outstanding_balance", "transform": "xfr/compute_outstanding_balance.xfr", "stage_column": "loan_balance_calc.outstanding_loan_balance", "hop_type": "arithmetic derivation", "formula": "round(out.original_principal - out.cumulative_principal_paid + out.accrued_interest - out.written_off_amount, 2)"},
+      {"from": "loan_balance_calc.outstanding_loan_balance", "to": "loan_portfolio_mart.outstanding_loan_balance", "graph": "enrich_dimensions", "transform": "xfr/enrich_dimensions.xfr", "stage_column": "loan_portfolio_mart.outstanding_loan_balance", "hop_type": "carry-forward", "rule": "out.outstanding_loan_balance :: balance.outstanding_loan_balance (balance = loan_balance_calc JOIN port)"},
+      {"from": "loan_portfolio_mart.outstanding_loan_balance", "to": "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE", "graph": "load_loan_portfolio_mart", "transform": "xfr/load_loan_portfolio_mart.xfr", "stage_column": "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE", "hop_type": "load (UPSERT)", "rule": "out.outstanding_loan_balance :: in.outstanding_loan_balance; UPSERT INTO LOAN_PORTFOLIO_MART key LOAN_ID"}
+    ]
+  },
+  "runtime_parameters": [
+    {"name": "AS_OF_DATE", "kind": "runtime parameter", "used_by": ["extract_payments", "cdc_loan_balances", "rollup_payments", "compute_outstanding_balance", "enrich_dimensions", "load_loan_portfolio_mart"], "note": "reporting as-of / balance date; also bound as :AS_OF_DATE in payment and branch SQL. Not a source column."},
+    {"name": "BATCH_DATE", "kind": "runtime parameter", "used_by": ["extract_loan_accounts"], "note": "bound as :BATCH_DATE in LOAN_ACCOUNT snapshot filter. Not a source column."},
+    {"name": "ENVIRONMENT", "kind": "runtime parameter", "used_by": ["all graphs"], "note": "deployment environment (dev/etc)."},
+    {"name": "AI_STAGING_DIR", "kind": "runtime path parameter", "used_by": ["all file paths"], "note": "flat-file staging root; drives all INPUT_FILE/OUTPUT_FILE paths."},
+    {"name": "LOAD_MODE", "kind": "runtime parameter", "used_by": ["load_loan_portfolio_mart"], "note": "UPSERT."},
+    {"name": "BALANCE_FORMULA", "kind": "runtime metadata", "used_by": ["compute_outstanding_balance"], "note": "documentation-only pset echo of the balance formula; not executed logic."}
+  ],
+  "orchestration": {
+    "scheduler": "scheduler/loan_servicing.jil",
+    "box": "BOX_LOAN_SERVICING_DAILY",
+    "dependency_dag": [
+      "JOB_EXTRACT_LOAN_ACCOUNTS -> JOB_CDC_LOAN_BALANCES",
+      "JOB_EXTRACT_PAYMENTS -> JOB_ROLLUP_PAYMENTS",
+      "(JOB_CDC_LOAN_BALANCES AND JOB_ROLLUP_PAYMENTS) -> JOB_COMPUTE_OUTSTANDING_BALANCE",
+      "JOB_COMPUTE_OUTSTANDING_BALANCE -> JOB_ENRICH_DIMENSIONS",
+      "JOB_ENRICH_DIMENSIONS -> JOB_LOAD_LOAN_PORTFOLIO_MART"
+    ],
+    "scripts": ["scripts/run_extract_loan_accounts.ksh", "scripts/run_extract_payments.ksh", "scripts/run_loan_balance_flow.ksh", "scripts/setenv.ksh"],
+    "note": "JOB_COMPUTE_OUTSTANDING_BALANCE has a scheduling condition on JOB_CDC_LOAN_BALANCES, but compute reads the extract snapshot path, not the CDC output path. CDC is a scheduling predecessor, not a data-lineage predecessor, for OUTSTANDING_LOAN_BALANCE."
+  },
+  "sql_reconciliation": [
+    {"graph": "extract_loan_accounts", "embedded_sql": "SELECT la.LOAN_ID..lp.DEFAULT_INTEREST_RATE FROM LOAN_ACCOUNT la JOIN BORROWER b JOIN LOAN_PRODUCT lp WHERE SNAPSHOT_DATE=:BATCH_DATE AND ACCOUNT_STATUS IN ('OPEN','DELINQUENT')", "sql_file": "sql/oracle/extract_loan_accounts.sql", "match": "consistent (same columns, joins, filters); file omits the la./b./lp. inline aliases only in prose but selects identical columns"},
+    {"graph": "extract_payments", "embedded_sql": "SELECT PAYMENT_ID..PAYMENT_STATUS FROM PAYMENT_TXN WHERE PAYMENT_DATE<=:AS_OF_DATE AND PAYMENT_STATUS='POSTED'", "sql_file": "sql/oracle/extract_payments.sql", "match": "consistent"},
+    {"graph": "enrich_dimensions", "embedded_sql": "SELECT BORROWER_ID.. FROM BORROWER; SELECT PRODUCT_ID.. FROM PRODUCT_DIM; SELECT BRANCH_ID.. FROM BRANCH_DIM WHERE EFFECTIVE_DATE<=:AS_OF_DATE", "sql_file": "sql/oracle/extract_borrower.sql (borrower) and sql/teradata/read_reference_dimensions.sql (product, branch)", "match": "consistent; note borrower SQL companion is Oracle while product/branch companions are Teradata reference"},
+    {"graph": "load_loan_portfolio_mart", "embedded_sql": "INSERT INTO LOAN_PORTFOLIO_MART (...) VALUES (:LOAN_ID..:ACCOUNT_STATUS)", "sql_file": "none (DDL in sql/teradata/reference_and_mart.sql)", "match": "INSERT column list matches mart DDL and loan_portfolio_mart.dml field order"}
+  ],
+  "limitations_and_unresolved": [
+    {"id": "F1", "severity": "info", "title": "CDC is an unconsumed side branch", "detail": "cdc_loan_balances reads previous/current loan_account_snapshot and writes loan_account_cdc, but compute_outstanding_balance reads $LOAN_ACCOUNT_SNAPSHOT_PATH (loan_account/${AS_OF_DATE}), not $CDC_OUTPUT_PATH (loan_account_cdc/${AS_OF_DATE}). CDC status is NOT wired into the OUTSTANDING_LOAN_BALANCE chain; it is a scheduling predecessor only."},
+    {"id": "F2", "severity": "warning", "title": "CDC XFR references a field absent from its DML", "detail": "xfr/cdc_loan_balances.xfr reads new.as_of_date / old.as_of_date, but dml/loan_account_snapshot.dml declares snapshot_date, not as_of_date. Dangling reference in an unconsumed branch; not on the balance path."},
+    {"id": "F3", "severity": "warning", "title": "Inconsistent record-format labels in extract_loan_accounts", "detail": "oracle_input_loan_accounts.record_format = dml/loan_account_snapshot.dml, but reformat_account_snapshot.input_record_format = dml/loan_account.dml. The XFR in.* fields (loan_id..snapshot_date, no payment totals) match dml/loan_account.dml, so loan_account.dml is the real reformat input; the INPUT_TABLE label is inconsistent. Lineage traced via loan_account.dml."},
+    {"id": "F4", "severity": "info", "title": "Dropped-then-re-sourced dimension columns", "detail": "extract_loan_accounts SQL selects BORROWER_NAME, POSTAL_CODE, RISK_SEGMENT, PRODUCT_CODE, PRODUCT_NAME, DEFAULT_INTEREST_RATE, but xfr/extract_loan_accounts.xfr does NOT emit them. Borrower/product/branch attributes are re-sourced later in enrich_dimensions from BORROWER, PRODUCT_DIM, BRANCH_DIM. No lineage edge is recorded from the extract SELECT for those columns."},
+    {"id": "F5", "severity": "info", "title": "Join aliases bind by port, not by name", "detail": "compute_outstanding_balance JOIN declares left=account_snapshot_input.out, right=payment_rollup_input.out, while xfr uses acct.* and payments.*. enrich_dimensions JOIN links named ports (balance/borrower/product/branch) and xfr uses those names. Aliases resolved via link ports before trusting names."},
+    {"id": "F6", "severity": "info", "title": "LOAN_DISBURSEMENT / RATE_INDEX unused on this path", "detail": "sql/oracle/extract_disbursements.sql (LOAN_DISBURSEMENT) and Teradata RATE_INDEX exist in the estate but no graph consumes them into the mart. Not part of OUTSTANDING_LOAN_BALANCE lineage."},
+    {"id": "F7", "severity": "info", "title": "No templates/ scaffold present", "detail": "The attribute-lineage-analysis Skill references templates/lineage_viz_template.html and templates/verify_against_answer_key.py; neither exists in the repo. The interactive viz and answer-key verifier were authored from scratch under analysis/."}
+  ]
+}

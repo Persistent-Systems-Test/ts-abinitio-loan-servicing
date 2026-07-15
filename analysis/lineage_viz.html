@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OUTSTANDING_LOAN_BALANCE lineage</title>
+<style>
+:root { --ink:#17212b; --muted:#52606d; --line:#718096; --panel:#f7fafc; --accent:#174ea6; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); font:15px system-ui,-apple-system,Segoe UI,sans-serif; background:white; }
+header { padding:18px 24px 12px; border-bottom:1px solid #d8dee6; }
+h1 { margin:0 0 4px; font-size:1.35rem; }
+h2 { font-size:1.05rem; margin:22px 0 8px; }
+.subtitle { color:var(--muted); }
+.layout { display:grid; grid-template-columns:minmax(680px,1fr) 330px; gap:16px; padding:16px 24px; }
+.graph-pane { overflow-x:auto; border:1px solid #cbd5e0; background:#fff; min-height:390px; }
+#graph { display:block; min-width:1180px; height:390px; }
+.detail { border:1px solid #cbd5e0; background:var(--panel); padding:14px; min-height:250px; }
+.detail h2 { margin-top:0; }
+.detail dt { font-weight:700; margin-top:8px; }
+.detail dd { margin:2px 0 0; overflow-wrap:anywhere; }
+.walkthrough { padding:0 24px 24px; }
+ol { max-width:1000px; padding-left:28px; }
+li { margin:5px 0; }
+button.node, button.edge { font:inherit; color:inherit; cursor:pointer; }
+button.node { border:0; background:transparent; padding:0; text-align:left; }
+.legend { display:flex; flex-wrap:wrap; gap:10px 18px; color:var(--muted); }
+.legend span { display:inline-flex; align-items:center; gap:5px; }
+.tag { font-family:ui-monospace,monospace; font-weight:700; color:var(--accent); }
+@media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OUTSTANDING_LOAN_BALANCE lineage</h1>
+  <div class="subtitle">Clickable static lineage graph. Scroll the graph pane horizontally when needed.</div>
+</header>
+<main>
+  <div class="layout">
+    <section>
+      <div class="graph-pane"><svg id="graph" role="img" aria-label="Directed lineage graph"></svg></div>
+      <h2>Field-kind legend</h2>
+      <div class="legend">
+        <span><b class="tag">[S]</b> source column</span>
+        <span><b class="tag">[I]</b> intermediate</span>
+        <span><b class="tag">[fx]</b> derived</span>
+        <span><b class="tag">[T]</b> target</span>
+        <span><b class="tag">[P]</b> runtime parameter</span>
+      </div>
+    </section>
+    <aside id="detail" class="detail">
+      <h2>Detail</h2>
+      <p>Click a node or directed edge.</p>
+    </aside>
+  </div>
+  <section class="walkthrough">
+    <h2>Ordered walkthrough</h2>
+    <ol id="walkthrough"></ol>
+  </section>
+</main>
+<script id="lineage-data" type="application/json">
+{
+  "sourceNodes": [
+    ["LOAN_ACCOUNT.ORIGINAL_PRINCIPAL","extract_loan_accounts","xfr/extract_loan_accounts.xfr","loan_account_snapshot.original_principal"],
+    ["PAYMENT_TXN.PRINCIPAL_COMPONENT","extract_payments","xfr/extract_payments.xfr","payment_txn.principal_component"],
+    ["PAYMENT_TXN.PAYMENT_DATE","extract_payments","xfr/extract_payments.xfr","payment_txn.payment_date"],
+    ["PAYMENT_TXN.WRITTEN_OFF_AMOUNT","extract_payments","xfr/extract_payments.xfr","payment_txn.written_off_amount"],
+    ["LOAN_ACCOUNT.ANNUAL_INTEREST_RATE","extract_loan_accounts","xfr/extract_loan_accounts.xfr","loan_account_snapshot.annual_interest_rate"],
+    ["LOAN_ACCOUNT.ORIGINATION_DATE","extract_loan_accounts","xfr/extract_loan_accounts.xfr","loan_account_snapshot.origination_date"],
+    ["LOAN_ACCOUNT.SNAPSHOT_DATE","extract_loan_accounts","xfr/extract_loan_accounts.xfr","loan_account_snapshot.snapshot_date"]
+  ],
+  "edges": [
+    {"from":["LOAN_ACCOUNT.ORIGINAL_PRINCIPAL"],"to":"loan_account_snapshot.original_principal","graph":"extract_loan_accounts","transform":"xfr/extract_loan_accounts.xfr","stage":"loan_account_snapshot.original_principal","kind":"direct map","rule":"out.original_principal :: in.original_principal"},
+    {"from":["LOAN_ACCOUNT.ANNUAL_INTEREST_RATE"],"to":"loan_account_snapshot.annual_interest_rate","graph":"extract_loan_accounts","transform":"xfr/extract_loan_accounts.xfr","stage":"loan_account_snapshot.annual_interest_rate","kind":"direct map","rule":"out.annual_interest_rate :: in.annual_interest_rate"},
+    {"from":["LOAN_ACCOUNT.ORIGINATION_DATE"],"to":"loan_account_snapshot.origination_date","graph":"extract_loan_accounts","transform":"xfr/extract_loan_accounts.xfr","stage":"loan_account_snapshot.origination_date","kind":"direct map","rule":"out.origination_date :: in.origination_date"},
+    {"from":["LOAN_ACCOUNT.SNAPSHOT_DATE"],"to":"loan_account_snapshot.snapshot_date","graph":"extract_loan_accounts","transform":"xfr/extract_loan_accounts.xfr","stage":"loan_account_snapshot.snapshot_date","kind":"direct map","rule":"out.snapshot_date :: in.snapshot_date"},
+    {"from":["PAYMENT_TXN.PRINCIPAL_COMPONENT"],"to":"payment_txn.principal_component","graph":"extract_payments","transform":"xfr/extract_payments.xfr","stage":"payment_txn.principal_component","kind":"direct map","rule":"out.principal_component :: in.principal_component"},
+    {"from":["PAYMENT_TXN.PAYMENT_DATE"],"to":"payment_txn.payment_date","graph":"extract_payments","transform":"xfr/extract_payments.xfr","stage":"payment_txn.payment_date","kind":"direct map","rule":"out.payment_date :: in.payment_date"},
+    {"from":["PAYMENT_TXN.WRITTEN_OFF_AMOUNT"],"to":"payment_txn.written_off_amount","graph":"extract_payments","transform":"xfr/extract_payments.xfr","stage":"payment_txn.written_off_amount","kind":"conditional map","rule":"out.written_off_amount :: if (in.payment_status == \"POSTED\") in.written_off_amount else 0"},
+    {"from":["payment_txn.principal_component"],"to":"payment_rollup.cumulative_principal_paid","graph":"rollup_payments","transform":"xfr/rollup_payments.xfr","stage":"payment_rollup.cumulative_principal_paid","kind":"aggregation (rollup)","rule":"init: out.cumulative_principal_paid :: in.principal_component; accumulate: out.cumulative_principal_paid :: out.cumulative_principal_paid + in.principal_component (grouped by loan_id)"},
+    {"from":["payment_txn.payment_date"],"to":"payment_rollup.cumulative_principal_paid","graph":"rollup_payments","transform":"xfr/rollup_payments.xfr","stage":"payment_rollup.cumulative_principal_paid","kind":"ordering key","rule":"rollup sort/order key: SORT key loan_id, payment_date, payment_id; also out.payment_as_of_date :: max(out.payment_as_of_date, in.payment_date)"},
+    {"from":["payment_txn.written_off_amount"],"to":"payment_rollup.written_off_amount","graph":"rollup_payments","transform":"xfr/rollup_payments.xfr","stage":"payment_rollup.written_off_amount","kind":"aggregation (rollup)","rule":"init: out.written_off_amount :: in.written_off_amount; accumulate: out.written_off_amount :: out.written_off_amount + in.written_off_amount (grouped by loan_id)"},
+    {"from":["loan_account_snapshot.original_principal"],"to":"loan_balance_calc.original_principal","graph":"compute_outstanding_balance","transform":"xfr/compute_outstanding_balance.xfr","stage":"loan_balance_calc.original_principal","kind":"carry-forward","rule":"out.original_principal :: acct.original_principal (acct = left JOIN port = loan_account_snapshot)"},
+    {"from":["payment_rollup.cumulative_principal_paid"],"to":"loan_balance_calc.cumulative_principal_paid","graph":"compute_outstanding_balance","transform":"xfr/compute_outstanding_balance.xfr","stage":"loan_balance_calc.cumulative_principal_paid","kind":"carry-forward","rule":"out.cumulative_principal_paid :: payments.cumulative_principal_paid (payments = right JOIN port = payment_rollup)"},
+    {"from":["payment_rollup.written_off_amount"],"to":"loan_balance_calc.written_off_amount","graph":"compute_outstanding_balance","transform":"xfr/compute_outstanding_balance.xfr","stage":"loan_balance_calc.written_off_amount","kind":"carry-forward","rule":"out.written_off_amount :: payments.written_off_amount"},
+    {"from":["loan_account_snapshot.original_principal","loan_account_snapshot.annual_interest_rate","loan_account_snapshot.origination_date","loan_account_snapshot.snapshot_date"],"to":"loan_balance_calc.accrued_interest","graph":"compute_outstanding_balance","transform":"xfr/compute_outstanding_balance.xfr","stage":"loan_balance_calc.accrued_interest","kind":"arithmetic derivation","rule":"round(acct.original_principal * acct.annual_interest_rate * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2)"},
+    {"from":["loan_balance_calc.original_principal","loan_balance_calc.cumulative_principal_paid","loan_balance_calc.accrued_interest","loan_balance_calc.written_off_amount"],"to":"loan_balance_calc.outstanding_loan_balance","graph":"compute_outstanding_balance","transform":"xfr/compute_outstanding_balance.xfr","stage":"loan_balance_calc.outstanding_loan_balance","kind":"arithmetic derivation","rule":"round(out.original_principal - out.cumulative_principal_paid + out.accrued_interest - out.written_off_amount, 2)"},
+    {"from":["loan_balance_calc.outstanding_loan_balance"],"to":"loan_portfolio_mart.outstanding_loan_balance","graph":"enrich_dimensions","transform":"xfr/enrich_dimensions.xfr","stage":"loan_portfolio_mart.outstanding_loan_balance","kind":"carry-forward","rule":"out.outstanding_loan_balance :: balance.outstanding_loan_balance (balance = loan_balance_calc JOIN port)"},
+    {"from":["loan_portfolio_mart.outstanding_loan_balance"],"to":"LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE","graph":"load_loan_portfolio_mart","transform":"xfr/load_loan_portfolio_mart.xfr","stage":"LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE","kind":"load (UPSERT)","rule":"out.outstanding_loan_balance :: in.outstanding_loan_balance; UPSERT INTO LOAN_PORTFOLIO_MART key LOAN_ID"}
+  ]
+}
+</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("lineage-data").textContent);
+const svg = document.getElementById("graph"), detail = document.getElementById("detail");
+const nodeNames = [...new Set(data.sourceNodes.map(n => n[0]).concat(data.edges.flatMap(e => [e.to, ...e.from])))];
+const target = "LOAN_PORTFOLIO_MART.OUTSTANDING_LOAN_BALANCE";
+const layers = {};
+function layer(name) {
+  if (data.sourceNodes.some(n => n[0] === name)) return 0;
+  if (name.startsWith("payment_txn.")) return 1;
+  if (name.startsWith("payment_rollup.")) return 2;
+  if (name.startsWith("loan_account_snapshot.")) return 1;
+  if (name.startsWith("loan_balance_calc.")) return name.includes("accrued") || name.includes("outstanding") ? 4 : 3;
+  if (name.startsWith("loan_portfolio_mart.")) return 5;
+  if (name === target) return 6;
+  return 3;
+}
+nodeNames.forEach(n => { layers[n] = layer(n); });
+const maxLayer = Math.max(...Object.values(layers));
+const positions = {};
+for (let l = 0; l <= maxLayer; l++) {
+  const ns = nodeNames.filter(n => layers[n] === l);
+  ns.forEach((n, i) => positions[n] = {x: 90 + l * 190, y: 48 + i * 68});
+}
+svg.setAttribute("width", String(180 + maxLayer * 190));
+svg.setAttribute("height", String(Math.max(390, ...nodeNames.map(n => positions[n].y + 50))));
+function el(name, attrs) { const x = document.createElementNS("http://www.w3.org/2000/svg", name); Object.entries(attrs).forEach(([k,v]) => x.setAttribute(k,v)); return x; }
+function kind(name) {
+  if (data.sourceNodes.some(n => n[0] === name)) return ["[S]", "source"];
+  if (name === target) return ["[T]", "target"];
+  if (name.includes("accrued_interest") || name.includes("outstanding_loan_balance")) return ["[fx]", "derived"];
+  return ["[I]", "intermediate"];
+}
+function show(title, e) {
+  detail.innerHTML = "<h2></h2><dl><dt>Graph</dt><dd></dd><dt>XFR transform</dt><dd></dd><dt>Stage column</dt><dd></dd><dt>Formula/rule</dt><dd></dd></dl>";
+  detail.querySelector("h2").textContent = title;
+  const vals = [e.graph, e.transform, e.stage, e.rule];
+  detail.querySelectorAll("dd").forEach((d,i) => d.textContent = vals[i]);
+}
+data.edges.forEach((e, i) => {
+  e.from.forEach(from => {
+    const a = positions[from], b = positions[e.to], mid = (a.x + b.x) / 2;
+    const path = el("path", {d:`M ${a.x+70} ${a.y+18} C ${mid} ${a.y+18}, ${mid} ${b.y+18}, ${b.x-70} ${b.y+18}`, fill:"none", stroke:"#718096", "stroke-width":"2", "marker-end":"url(#arrow)"});
+    path.style.cursor = "pointer"; path.addEventListener("click", () => show(`${from} → ${e.to}`, e)); svg.appendChild(path);
+  });
+});
+const defs = el("defs", {}), marker = el("marker", {id:"arrow",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto-start-reverse"});
+marker.appendChild(el("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#718096"})); defs.appendChild(marker); svg.insertBefore(defs, svg.firstChild);
+nodeNames.forEach(name => {
+  const p = positions[name], [tag, type] = kind(name), group = el("g", {});
+  let shape;
+  if (type === "source") shape = el("rect",{x:p.x-70,y:p.y,width:"140",height:"36",rx:"2",fill:"#edf2f7",stroke:"#1a202c","stroke-width":"2"});
+  else if (type === "derived") shape = el("polygon",{points:`${p.x-70},${p.y+18} ${p.x-52},${p.y} ${p.x+52},${p.y} ${p.x+70},${p.y+18} ${p.x+52},${p.y+36} ${p.x-52},${p.y+36}`,fill:"#fffaf0",stroke:"#1a202c","stroke-width":"2"});
+  else shape = el("rect",{x:p.x-70,y:p.y,width:"140",height:"36",rx:type==="target"?"18":"10",fill:type==="target"?"#e6fffa":"#f7fafc",stroke:"#1a202c","stroke-width":"2"});
+  group.appendChild(shape);
+  const text = el("text",{x:p.x,y:p.y+14,"text-anchor":"middle","font-size":"11","font-weight":"700"});
+  text.textContent = tag; group.appendChild(text);
+  const label = el("text",{x:p.x,y:p.y+29,"text-anchor":"middle","font-size":"9"});
+  label.textContent = name.length > 24 ? name.slice(0,22)+"…" : name; label.setAttribute("aria-label", name); group.appendChild(label);
+  group.style.cursor="pointer";
+  group.addEventListener("click", () => {
+    const e = data.edges.find(x => x.to === name) || data.edges.find(x => x.from.includes(name));
+    if (e) show(name, e); else detail.innerHTML = `<h2>${name}</h2><p>Source column node. Its downstream mapping is shown by the outgoing edge.</p>`;
+  });
+  svg.appendChild(group);
+});
+const walkthrough = document.getElementById("walkthrough");
+nodeNames.sort((a,b) => layers[a]-layers[b] || a.localeCompare(b)).forEach(name => {
+  const li = document.createElement("li"), button = document.createElement("button");
+  button.className = "node"; button.textContent = `${kind(name)[0]} ${name}`; button.addEventListener("click", () => {
+    const e = data.edges.find(x => x.to === name) || data.edges.find(x => x.from.includes(name));
+    if (e) show(name, e); else detail.innerHTML = `<h2>${name}</h2><p>Source column node.</p>`;
+  }); li.appendChild(button); walkthrough.appendChild(li);
+});
+</script>
+</body>
+</html>
