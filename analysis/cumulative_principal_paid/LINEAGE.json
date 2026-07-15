@@ -1,0 +1,263 @@
+{
+  "metadata": {
+    "target_attribute": "TERADATA_DW.LOAN_PORTFOLIO_MART.CUMULATIVE_PRINCIPAL_PAID",
+    "generated_by": "static analysis of checked-in Ab Initio estate artifacts (no runtime, no live DB)",
+    "analysis_type": "static column-level lineage",
+    "repository": "Persistent-Systems-Test/ts-abinitio-loan-servicing",
+    "derivation_type": "aggregation (rollup SUM) then carry-forward",
+    "hop_count": 5
+  },
+  "systems": {
+    "source": {
+      "name": "ORACLE_LOAN_SERVICING",
+      "type": "Oracle OLTP",
+      "tables_used_for_this_attribute": ["PAYMENT_TXN"]
+    },
+    "reference": {
+      "name": "TERADATA_REFERENCE",
+      "type": "Teradata reference dimensions",
+      "note": "PRODUCT_DIM / BRANCH_DIM are joined in enrich_dimensions but do not contribute to CUMULATIVE_PRINCIPAL_PAID"
+    },
+    "target": {
+      "name": "TERADATA_DW",
+      "type": "Teradata reporting mart",
+      "table": "LOAN_PORTFOLIO_MART",
+      "column": "CUMULATIVE_PRINCIPAL_PAID"
+    }
+  },
+  "target": {
+    "system": "TERADATA_DW",
+    "table": "LOAN_PORTFOLIO_MART",
+    "column": "CUMULATIVE_PRINCIPAL_PAID",
+    "ddl": "CUMULATIVE_PRINCIPAL_PAID DECIMAL(15,2)  (sql/teradata/reference_and_mart.sql)",
+    "mart_dml_field": "dml/loan_portfolio_mart.dml : decimal(\"15.2\") cumulative_principal_paid",
+    "business_definition": "Sum of the principal portion of all posted loan payments for a loan account, as of the batch AS_OF_DATE."
+  },
+  "formula": "CUMULATIVE_PRINCIPAL_PAID = SUM(PAYMENT_TXN.PRINCIPAL_COMPONENT) grouped by LOAN_ID over payments where PAYMENT_STATUS = 'POSTED' and PAYMENT_DATE <= :AS_OF_DATE",
+  "graph_nodes": [
+    {
+      "graph": "extract_payments",
+      "file": "graphs/extract_payments.mp",
+      "role": "Oracle posted-payment extraction + normalization (REFORMAT)",
+      "components": ["oracle_input_payment_txn (INPUT_TABLE)", "normalize_posted_payments (REFORMAT)", "payment_staging_output (OUTPUT_FILE)"]
+    },
+    {
+      "graph": "rollup_payments",
+      "file": "graphs/rollup_payments.mp",
+      "role": "Aggregate payments by loan (SORT then ROLLUP keyed by loan_id)",
+      "components": ["payment_input (INPUT_FILE)", "sort_by_loan (SORT)", "payment_rollup (ROLLUP)", "rollup_output (OUTPUT_FILE)"]
+    },
+    {
+      "graph": "compute_outstanding_balance",
+      "file": "graphs/compute_outstanding_balance.mp",
+      "role": "Join account snapshot to payment rollup (JOIN loan_id, left_outer) and reformat to balance record; carries cumulative_principal_paid through unchanged",
+      "components": ["account_snapshot_input (INPUT_FILE)", "payment_rollup_input (INPUT_FILE)", "join_account_payments (JOIN)", "balance_reformat (REFORMAT)", "balance_output (OUTPUT_FILE)"]
+    },
+    {
+      "graph": "enrich_dimensions",
+      "file": "graphs/enrich_dimensions.mp",
+      "role": "Join balance record to borrower/product/branch dimensions (JOIN) and produce mart-shaped record; carries cumulative_principal_paid through unchanged",
+      "components": ["balance_input (INPUT_FILE)", "borrower_input (INPUT_TABLE)", "product_reference (INPUT_TABLE)", "branch_reference (INPUT_TABLE)", "enrich_join (JOIN)", "enriched_output (OUTPUT_FILE)"]
+    },
+    {
+      "graph": "load_loan_portfolio_mart",
+      "file": "graphs/load_loan_portfolio_mart.mp",
+      "role": "UPSERT enriched record into Teradata LOAN_PORTFOLIO_MART",
+      "components": ["enriched_input (INPUT_FILE)", "mart_output (OUTPUT_TABLE)"]
+    }
+  ],
+  "table_edges": [
+    {
+      "from": "ORACLE_LOAN_SERVICING.PAYMENT_TXN",
+      "to": "payment_txn staging file ($PAYMENT_STAGING_PATH)",
+      "graph": "extract_payments",
+      "filters": ["PAYMENT_STATUS = 'POSTED'", "PAYMENT_DATE <= :AS_OF_DATE"],
+      "join_keys": [],
+      "bind_params": [":AS_OF_DATE"]
+    },
+    {
+      "from": "payment_txn staging file",
+      "to": "payment_rollup file ($PAYMENT_ROLLUP_PATH)",
+      "graph": "rollup_payments",
+      "filters": [],
+      "join_keys": ["loan_id (ROLLUP key; SORT key loan_id, payment_date, payment_id)"],
+      "bind_params": []
+    },
+    {
+      "from": "payment_rollup file",
+      "to": "loan_balance_calc file ($BALANCE_CALC_PATH)",
+      "graph": "compute_outstanding_balance",
+      "filters": [],
+      "join_keys": ["loan_id (JOIN, left_outer: left=account_snapshot, right=payment_rollup)"],
+      "bind_params": []
+    },
+    {
+      "from": "loan_balance_calc file",
+      "to": "enriched mart-shaped file ($ENRICHED_LOAN_PATH)",
+      "graph": "enrich_dimensions",
+      "filters": [],
+      "join_keys": ["loan_id, borrower_id, product_id, branch_id (JOIN; balance is driving port)"],
+      "bind_params": []
+    },
+    {
+      "from": "enriched mart-shaped file",
+      "to": "TERADATA_DW.LOAN_PORTFOLIO_MART",
+      "graph": "load_loan_portfolio_mart",
+      "filters": [],
+      "join_keys": ["LOAN_ID (UPSERT key)"],
+      "bind_params": [":LOAN_ID", ":CUMULATIVE_PRINCIPAL_PAID", "... full mart column list"]
+    }
+  ],
+  "cumulative_principal_paid_lineage": {
+    "source_column_nodes": [
+      {
+        "column": "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+        "system": "ORACLE_LOAN_SERVICING",
+        "graph": "extract_payments",
+        "transform": "xfr/extract_payments.xfr",
+        "sql": "sql/oracle/extract_payments.sql (also embedded in graphs/extract_payments.mp)",
+        "stage_column": "payment_txn.principal_component",
+        "kind": "source column",
+        "note": "Sole value-bearing source column for this attribute."
+      },
+      {
+        "column": "PAYMENT_TXN.LOAN_ID",
+        "system": "ORACLE_LOAN_SERVICING",
+        "graph": "extract_payments",
+        "transform": "xfr/extract_payments.xfr",
+        "stage_column": "payment_txn.loan_id",
+        "kind": "source column (grouping / join key)",
+        "note": "Grouping key for the rollup and join key through the downstream graphs; does not contribute a value to the sum."
+      }
+    ],
+    "hops": [
+      {
+        "seq": 1,
+        "from": "PAYMENT_TXN.PRINCIPAL_COMPONENT",
+        "to": "payment_txn.principal_component (staging)",
+        "graph": "extract_payments",
+        "graph_file": "graphs/extract_payments.mp",
+        "transform": "xfr/extract_payments.xfr",
+        "hop_type": "direct map",
+        "rule": "out.principal_component :: in.principal_component;",
+        "record_format_out": "dml/payment_txn.dml"
+      },
+      {
+        "seq": 2,
+        "from": "payment_txn.principal_component (staging)",
+        "to": "payment_rollup.cumulative_principal_paid",
+        "graph": "rollup_payments",
+        "graph_file": "graphs/rollup_payments.mp",
+        "transform": "xfr/rollup_payments.xfr",
+        "hop_type": "aggregation (rollup)",
+        "rule": "initialize: out.cumulative_principal_paid :: in.principal_component;  accumulate: out.cumulative_principal_paid :: out.cumulative_principal_paid + in.principal_component;",
+        "grouping_key": "loan_id",
+        "aggregation": "SUM(principal_component) per loan_id",
+        "record_format_out": "dml/payment_rollup.dml"
+      },
+      {
+        "seq": 3,
+        "from": "payment_rollup.cumulative_principal_paid",
+        "to": "loan_balance_calc.cumulative_principal_paid",
+        "graph": "compute_outstanding_balance",
+        "graph_file": "graphs/compute_outstanding_balance.mp",
+        "transform": "xfr/compute_outstanding_balance.xfr",
+        "hop_type": "carry-forward (direct map via join alias)",
+        "rule": "out.cumulative_principal_paid :: payments.cumulative_principal_paid;",
+        "alias_resolution": "'payments' alias = right JOIN input port (payment_rollup_input.out); 'acct' = left port (account_snapshot_input.out). Aliases bind by port/position, not by explicit name in the JOIN component.",
+        "record_format_out": "dml/loan_balance_calc.dml"
+      },
+      {
+        "seq": 4,
+        "from": "loan_balance_calc.cumulative_principal_paid",
+        "to": "loan_portfolio_mart.cumulative_principal_paid (enriched file)",
+        "graph": "enrich_dimensions",
+        "graph_file": "graphs/enrich_dimensions.mp",
+        "transform": "xfr/enrich_dimensions.xfr",
+        "hop_type": "carry-forward (direct map via join alias)",
+        "rule": "out.cumulative_principal_paid :: balance.cumulative_principal_paid;",
+        "alias_resolution": "'balance' alias = balance_input.out (link balance_input.out -> enrich_join.balance).",
+        "record_format_out": "dml/loan_portfolio_mart.dml"
+      },
+      {
+        "seq": 5,
+        "from": "loan_portfolio_mart.cumulative_principal_paid (enriched file)",
+        "to": "TERADATA_DW.LOAN_PORTFOLIO_MART.CUMULATIVE_PRINCIPAL_PAID",
+        "graph": "load_loan_portfolio_mart",
+        "graph_file": "graphs/load_loan_portfolio_mart.mp",
+        "transform": "xfr/load_loan_portfolio_mart.xfr",
+        "hop_type": "load (UPSERT)",
+        "rule": "out.cumulative_principal_paid :: in.cumulative_principal_paid;  INSERT ... CUMULATIVE_PRINCIPAL_PAID ... VALUES (... :CUMULATIVE_PRINCIPAL_PAID ...)",
+        "load_mode": "UPSERT",
+        "upsert_key": "LOAN_ID",
+        "record_format_out": "dml/loan_portfolio_mart.dml"
+      }
+    ]
+  },
+  "runtime_parameters": [
+    {"name": "AS_OF_DATE", "source": "psets/extract_payments.pset, psets/rollup_payments.pset, others", "role": "batch as-of date; bind param :AS_OF_DATE in extraction filter; not a source column"},
+    {"name": "ENVIRONMENT", "source": "psets/*.pset", "role": "runtime environment selector"},
+    {"name": "ORACLE_CONNECTION", "source": "psets/extract_payments.pset", "role": "Oracle connection name (ORACLE_LOAN_SERVICING)"},
+    {"name": "PAYMENT_STAGING_PATH", "source": "psets/extract_payments.pset, psets/rollup_payments.pset", "role": "staging file path for normalized payments"},
+    {"name": "PAYMENT_ROLLUP_PATH", "source": "psets/rollup_payments.pset", "role": "payment rollup output file path"},
+    {"name": "BALANCE_CALC_PATH", "source": "psets/compute_outstanding_balance.pset", "role": "balance-calc file path"},
+    {"name": "ENRICHED_LOAN_PATH", "source": "psets/enrich_dimensions.pset / load_loan_portfolio_mart.pset", "role": "enriched mart-shaped file path"},
+    {"name": "KEY_COLUMN", "source": "psets/rollup_payments.pset", "role": "documented rollup key = loan_id"}
+  ],
+  "orchestration": {
+    "scripts": ["scripts/setenv.ksh", "scripts/run_extract_payments.ksh", "scripts/run_loan_balance_flow.ksh"],
+    "scheduler": "scheduler/loan_servicing.jil",
+    "execution_order_for_this_attribute": [
+      "extract_payments",
+      "rollup_payments",
+      "compute_outstanding_balance",
+      "enrich_dimensions",
+      "load_loan_portfolio_mart"
+    ]
+  },
+  "sql_reconciliation": [
+    {
+      "graph": "extract_payments",
+      "sql_file": "sql/oracle/extract_payments.sql",
+      "embedded_sql": "graphs/extract_payments.mp sql<<>> block",
+      "status": "consistent",
+      "note": "Both select PAYMENT_ID, LOAN_ID, PAYMENT_DATE, PRINCIPAL_COMPONENT, INTEREST_COMPONENT, WRITTEN_OFF_AMOUNT, PAYMENT_STATUS with the same WHERE (PAYMENT_DATE <= :AS_OF_DATE AND PAYMENT_STATUS = 'POSTED')."
+    }
+  ],
+  "limitations_and_unresolved": [
+    {
+      "id": "reused-dml-extract-payments",
+      "type": "record_format reuse",
+      "detail": "extract_payments uses dml/payment_txn.dml for INPUT_TABLE, REFORMAT input, REFORMAT output, and staging file. The REFORMAT output field set (payment_id, loan_id, payment_date, principal_component, interest_component, written_off_amount, payment_status) matches, so lineage is unaffected."
+    },
+    {
+      "id": "join-alias-binding",
+      "type": "ambiguity (resolved)",
+      "detail": "compute_outstanding_balance.xfr references aliases acct/payments while the JOIN component declares left=account_snapshot_input.out, right=payment_rollup_input.out with no explicit alias names. Aliases resolve by port/position (left=acct, right=payments); flagged because the mapping is positional, not name-declared."
+    },
+    {
+      "id": "cdc-side-branch",
+      "type": "unconsumed side branch (out of path)",
+      "detail": "graphs/cdc_loan_balances.mp (COMPARE_RECORDS_BY_KEY on loan_id) is not consumed by compute_outstanding_balance and does not participate in CUMULATIVE_PRINCIPAL_PAID lineage."
+    },
+    {
+      "id": "sibling-rollup-fields",
+      "type": "informational",
+      "detail": "rollup_payments also emits cumulative_interest_paid and written_off_amount and payment_as_of_date. Only cumulative_principal_paid is relevant to this attribute; the others are separate lineage chains."
+    },
+    {
+      "id": "answer-key-scope",
+      "type": "validation scope",
+      "detail": "expected/outstanding_loan_balance_lineage.json targets OUTSTANDING_LOAN_BALANCE, so its full node/hop set does not directly apply to CUMULATIVE_PRINCIPAL_PAID. Hops 1-2 here (PAYMENT_TXN.PRINCIPAL_COMPONENT -> payment_txn.principal_component -> payment_rollup.cumulative_principal_paid) match the answer key's principal-component rollup node/hop."
+    }
+  ],
+  "answer_key_agreement": {
+    "validator": "python tools/validate_expected_lineage.py -> 'expected lineage answer key is structurally valid' (exit 0)",
+    "applies_directly": false,
+    "shared_hops": [
+      "PAYMENT_TXN.PRINCIPAL_COMPONENT source node (graph extract_payments, xfr/extract_payments.xfr, stage payment_txn.principal_component)",
+      "rollup hop -> payment_rollup.cumulative_principal_paid (graph rollup_payments, xfr/rollup_payments.xfr)"
+    ],
+    "divergence": "This attribute terminates the rollup output at the mart (carry-forward through join/enrich/load) rather than feeding the arithmetic outstanding_loan_balance formula."
+  }
+}

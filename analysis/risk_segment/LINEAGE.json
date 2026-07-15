@@ -1,0 +1,201 @@
+{
+  "analysis": {
+    "attribute": "LOAN_PORTFOLIO_MART.RISK_SEGMENT",
+    "type": "static column-level lineage",
+    "estate": "Persistent-Systems-Test/ts-abinitio-loan-servicing",
+    "derivation_type": "direct pass-through / dimension carry-forward (no aggregation, no arithmetic, no conditional)",
+    "hop_count_column_level": 3,
+    "runtime_used": false,
+    "notes": "Static analysis of checked-in graph exports, XFR transforms, DML layouts, SQL, and PSETs only. No live DB/runtime; no source artifact modified."
+  },
+  "target": {
+    "system": "TERADATA_DW",
+    "table": "LOAN_PORTFOLIO_MART",
+    "column": "RISK_SEGMENT",
+    "ddl": "sql/teradata/reference_and_mart.sql",
+    "ddl_type": "VARCHAR(20)",
+    "mart_record_format": "dml/loan_portfolio_mart.dml",
+    "mart_field": "risk_segment (string(\",\"))"
+  },
+  "formula": null,
+  "formula_note": "RISK_SEGMENT is not derived. It is a borrower dimension attribute copied unchanged from the Oracle BORROWER source into the Teradata mart via a dimension-enrichment join and a final mart-load mapping.",
+  "source_systems": [
+    {
+      "system": "ORACLE_LOAN_SERVICING",
+      "tables": ["BORROWER"]
+    }
+  ],
+  "target_systems": [
+    {
+      "system": "TERADATA_DW",
+      "tables": ["LOAN_PORTFOLIO_MART"]
+    }
+  ],
+  "source_columns": [
+    {
+      "column": "BORROWER.RISK_SEGMENT",
+      "system": "ORACLE_LOAN_SERVICING",
+      "ddl": "sql/oracle/loan_servicing_schema.sql",
+      "ddl_type": "VARCHAR2(20)",
+      "read_by_graph": "enrich_dimensions",
+      "read_by_component": "borrower_input (INPUT_TABLE)",
+      "sql_file": "sql/oracle/extract_borrower.sql",
+      "embedded_sql_in": "graphs/enrich_dimensions.mp",
+      "select_expression": "SELECT BORROWER_ID, BORROWER_NAME, POSTAL_CODE, RISK_SEGMENT, BORROWER_SINCE FROM BORROWER",
+      "record_format": "dml/borrower.dml",
+      "stage_column": "borrower.risk_segment"
+    }
+  ],
+  "graph_stage_nodes": [
+    {
+      "graph": "enrich_dimensions",
+      "file": "graphs/enrich_dimensions.mp",
+      "pset": "psets/enrich_dimensions.pset",
+      "role": "reads BORROWER dimension and joins risk_segment onto the balance record",
+      "components": [
+        {"name": "balance_input", "type": "INPUT_FILE", "path_param": "$BALANCE_CALC_PATH", "record_format": "dml/loan_balance_calc.dml"},
+        {"name": "borrower_input", "type": "INPUT_TABLE", "database": "ORACLE_LOAN_SERVICING", "table": "BORROWER", "record_format": "dml/borrower.dml", "sql_file": "sql/oracle/extract_borrower.sql"},
+        {"name": "product_reference", "type": "INPUT_TABLE", "database": "TERADATA_REFERENCE", "table": "PRODUCT_DIM"},
+        {"name": "branch_reference", "type": "INPUT_TABLE", "database": "TERADATA_REFERENCE", "table": "BRANCH_DIM"},
+        {"name": "enrich_join", "type": "JOIN", "transform": "xfr/enrich_dimensions.xfr", "output_record_format": "dml/loan_portfolio_mart.dml"},
+        {"name": "enriched_output", "type": "OUTPUT_FILE", "path_param": "$ENRICHED_LOAN_PATH", "record_format": "dml/loan_portfolio_mart.dml"}
+      ]
+    },
+    {
+      "graph": "load_loan_portfolio_mart",
+      "file": "graphs/load_loan_portfolio_mart.mp",
+      "pset": "psets/load_loan_portfolio_mart.pset",
+      "role": "upserts the enriched record into the Teradata mart",
+      "components": [
+        {"name": "enriched_input", "type": "INPUT_FILE", "path_param": "$ENRICHED_LOAN_PATH", "record_format": "dml/loan_portfolio_mart.dml"},
+        {"name": "mart_output", "type": "OUTPUT_TABLE", "database": "TERADATA_DW", "table": "LOAN_PORTFOLIO_MART", "load_mode": "UPSERT", "key": "LOAN_ID", "transform": "xfr/load_loan_portfolio_mart.xfr", "record_format": "dml/loan_portfolio_mart.dml"}
+      ]
+    }
+  ],
+  "table_level_edges": [
+    {"from": "ORACLE_LOAN_SERVICING.BORROWER", "to": "loan_enriched (file, dml/loan_portfolio_mart.dml)", "via_graph": "enrich_dimensions", "component": "borrower_input -> enrich_join -> enriched_output"},
+    {"from": "loan_enriched (file, dml/loan_portfolio_mart.dml)", "to": "TERADATA_DW.LOAN_PORTFOLIO_MART", "via_graph": "load_loan_portfolio_mart", "component": "enriched_input -> mart_output"}
+  ],
+  "column_level_hops": [
+    {
+      "hop": 1,
+      "kind": "source read",
+      "graph": "enrich_dimensions",
+      "graph_file": "graphs/enrich_dimensions.mp",
+      "component": "borrower_input (INPUT_TABLE)",
+      "input": "ORACLE_LOAN_SERVICING.BORROWER.RISK_SEGMENT",
+      "output": "borrower.risk_segment",
+      "sql_file": "sql/oracle/extract_borrower.sql",
+      "expression": "SELECT BORROWER_ID, BORROWER_NAME, POSTAL_CODE, RISK_SEGMENT, BORROWER_SINCE FROM BORROWER",
+      "record_format": "dml/borrower.dml"
+    },
+    {
+      "hop": 2,
+      "kind": "join carry-forward (dimension enrichment)",
+      "graph": "enrich_dimensions",
+      "graph_file": "graphs/enrich_dimensions.mp",
+      "component": "enrich_join (JOIN)",
+      "transform": "xfr/enrich_dimensions.xfr",
+      "transform_line": 13,
+      "expression": "out.risk_segment :: borrower.risk_segment;",
+      "input": "borrower.risk_segment",
+      "output": "loan_portfolio_mart.risk_segment",
+      "join_keys": "loan_id=loan_id, borrower_id=borrower_id, product_id=product_id, branch_id=branch_id",
+      "relevant_join_key": "borrower_id (balance.borrower_id = borrower.borrower_id)",
+      "output_record_format": "dml/loan_portfolio_mart.dml",
+      "materialized_to": "$ENRICHED_LOAN_PATH via enriched_output (OUTPUT_FILE)"
+    },
+    {
+      "hop": 3,
+      "kind": "mart load mapping",
+      "graph": "load_loan_portfolio_mart",
+      "graph_file": "graphs/load_loan_portfolio_mart.mp",
+      "component": "mart_output (OUTPUT_TABLE, TERADATA_DW)",
+      "transform": "xfr/load_loan_portfolio_mart.xfr",
+      "transform_line": 5,
+      "expression": "out.risk_segment :: in.risk_segment;",
+      "input": "loan_portfolio_mart.risk_segment (from $ENRICHED_LOAN_PATH file)",
+      "output": "TERADATA_DW.LOAN_PORTFOLIO_MART.RISK_SEGMENT",
+      "load_sql": "INSERT INTO LOAN_PORTFOLIO_MART (LOAN_ID, BORROWER_ID, BORROWER_NAME, RISK_SEGMENT, ...) VALUES (:LOAN_ID, :BORROWER_ID, :BORROWER_NAME, :RISK_SEGMENT, ...)",
+      "load_mode": "UPSERT",
+      "key": "LOAN_ID"
+    }
+  ],
+  "join_keys_and_filters": [
+    {"graph": "enrich_dimensions", "component": "enrich_join", "keys": "loan_id, borrower_id, product_id, branch_id", "note": "risk_segment enters on the borrower side, keyed by borrower_id"},
+    {"graph": "enrich_dimensions", "component": "branch_reference", "filter": "EFFECTIVE_DATE <= :AS_OF_DATE", "note": "branch filter only; does not affect risk_segment"}
+  ],
+  "aggregation_rules": [],
+  "runtime_parameters": [
+    {"pset": "psets/enrich_dimensions.pset", "parameters": ["ENVIRONMENT", "AS_OF_DATE", "BALANCE_CALC_PATH", "ENRICHED_LOAN_PATH", "TERADATA_REFERENCE_CONNECTION", "GRAPH_NAME"], "note": "runtime metadata, not source columns"},
+    {"pset": "psets/load_loan_portfolio_mart.pset", "parameters": ["ENVIRONMENT", "AS_OF_DATE", "ENRICHED_LOAN_PATH", "TERADATA_CONNECTION", "TARGET_TABLE", "GRAPH_NAME", "LOAD_MODE"], "note": "runtime metadata, not source columns"}
+  ],
+  "orchestration": {
+    "jil": "scheduler/loan_servicing.jil",
+    "relevant_jobs_ordered": [
+      "JOB_ENRICH_DIMENSIONS (condition: s(JOB_COMPUTE_OUTSTANDING_BALANCE))",
+      "JOB_LOAD_LOAN_PORTFOLIO_MART (condition: s(JOB_ENRICH_DIMENSIONS))"
+    ],
+    "note": "RISK_SEGMENT is populated during enrich + load; upstream extract/CDC/rollup/compute jobs run first but do not carry RISK_SEGMENT."
+  },
+  "resolved_artifacts": [
+    "graphs/enrich_dimensions.mp",
+    "graphs/load_loan_portfolio_mart.mp",
+    "graphs/extract_loan_accounts.mp",
+    "xfr/enrich_dimensions.xfr",
+    "xfr/load_loan_portfolio_mart.xfr",
+    "xfr/extract_loan_accounts.xfr",
+    "dml/borrower.dml",
+    "dml/loan_portfolio_mart.dml",
+    "dml/loan_balance_calc.dml",
+    "dml/loan_account_snapshot.dml",
+    "sql/oracle/extract_borrower.sql",
+    "sql/oracle/extract_loan_accounts.sql",
+    "sql/oracle/loan_servicing_schema.sql",
+    "sql/teradata/reference_and_mart.sql",
+    "psets/enrich_dimensions.pset",
+    "psets/load_loan_portfolio_mart.pset",
+    "scheduler/loan_servicing.jil"
+  ],
+  "unresolved_or_ambiguous_references": [
+    {
+      "id": "dead-selected-column",
+      "severity": "informational",
+      "finding": "extract_loan_accounts.mp selects b.RISK_SEGMENT (line 15) via a BORROWER join, but xfr/extract_loan_accounts.xfr has NO out.risk_segment mapping and dml/loan_account_snapshot.dml has no risk_segment field. The column is selected but dropped and does NOT flow to the mart through the account-snapshot/balance branch.",
+      "conclusion": "The authoritative source of LOAN_PORTFOLIO_MART.RISK_SEGMENT is the separate BORROWER lookup in enrich_dimensions (borrower_input), not the extract_loan_accounts join."
+    },
+    {
+      "id": "duplicate-borrower-read",
+      "severity": "informational",
+      "finding": "BORROWER is read twice in the estate: extract_loan_accounts.mp (joined, risk_segment discarded) and enrich_dimensions.mp (borrower_input, risk_segment carried). Only the enrich_dimensions read contributes to RISK_SEGMENT lineage."
+    },
+    {
+      "id": "extract-record-format-mismatch",
+      "severity": "informational",
+      "finding": "In extract_loan_accounts.mp the INPUT_TABLE declares record_format = dml/loan_account_snapshot.dml while the REFORMAT declares input_record_format = dml/loan_account.dml. This is an estate-level record_format inconsistency; it is adjacent to but not on the authoritative RISK_SEGMENT path.",
+      "conclusion": "Does not affect RISK_SEGMENT lineage but reported for completeness."
+    },
+    {
+      "id": "embedded-vs-companion-sql",
+      "severity": "reconciled",
+      "finding": "enrich_dimensions.mp borrower_input embedded SQL and its companion sql/oracle/extract_borrower.sql select the identical column set (BORROWER_ID, BORROWER_NAME, POSTAL_CODE, RISK_SEGMENT, BORROWER_SINCE). No discrepancy."
+    },
+    {
+      "id": "join-key-spec-breadth",
+      "severity": "informational",
+      "finding": "enrich_join keys list four keys (loan_id, borrower_id, product_id, branch_id) applying to four heterogeneous inputs. The borrower record (dml/borrower.dml) only has borrower_id, so RISK_SEGMENT joins meaningfully on borrower_id (balance.borrower_id = borrower.borrower_id)."
+    }
+  ],
+  "non_impacts": [
+    "LOAN_ACCOUNT.* (principal, interest rate, dates), PAYMENT_TXN.* (principal/interest/write-off), and the outstanding-balance computation do not feed RISK_SEGMENT.",
+    "PRODUCT_DIM, BRANCH_DIM, RATE_INDEX, POSTAL_CODE, and BORROWER_SINCE do not feed RISK_SEGMENT."
+  ],
+  "verification": {
+    "validator_command": "python tools/validate_expected_lineage.py",
+    "validator_output": "expected lineage answer key is structurally valid",
+    "validator_exit_code": 0,
+    "answer_key_applicability": "expected/outstanding_loan_balance_lineage.json targets OUTSTANDING_LOAN_BALANCE, so its node/hop checks do NOT directly apply to RISK_SEGMENT. Verification for RISK_SEGMENT is structural: every cited graph/XFR/DML/SQL/PSET path resolves on disk and every hop is backed by a quoted expression or link statement.",
+    "shared_hops_with_answer_key": "The final two hops of this chain (enrich_dimensions via xfr/enrich_dimensions.xfr, then load_loan_portfolio_mart via xfr/load_loan_portfolio_mart.xfr) traverse the same graphs and transforms as the OUTSTANDING_LOAN_BALANCE answer-key hops, confirming the shared pipeline tail.",
+    "answer_key_modified": false
+  }
+}
