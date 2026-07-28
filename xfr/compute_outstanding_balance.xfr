@@ -6,6 +6,7 @@ out.borrower_id :: acct.borrower_id;
 out.product_id :: acct.product_id;
 out.branch_id :: acct.branch_id;
 out.original_principal :: acct.original_principal;
+out.annual_interest_rate :: acct.annual_interest_rate;
 out.cumulative_principal_paid :: payments.cumulative_principal_paid;
 out.written_off_amount :: payments.written_off_amount;
 out.accrued_interest :: round(

@@ -4,6 +4,7 @@ record
   decimal("10") product_id;
   decimal("10") branch_id;
   decimal("15.2") original_principal;
+  decimal("7.5") annual_interest_rate;
   decimal("15.2") cumulative_principal_paid;
   decimal("15.2") accrued_interest;
   decimal("15.2") written_off_amount;

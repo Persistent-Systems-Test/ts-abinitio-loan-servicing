@@ -12,6 +12,7 @@ record
   decimal("15.2") accrued_interest;
   decimal("15.2") written_off_amount;
   decimal("15.2") outstanding_loan_balance;
+  decimal("7.5") interest_rate;
   date(",") balance_as_of_date;
   string("\n") account_status;
 end;

@@ -12,5 +12,6 @@ out.cumulative_principal_paid :: in.cumulative_principal_paid;
 out.accrued_interest :: in.accrued_interest;
 out.written_off_amount :: in.written_off_amount;
 out.outstanding_loan_balance :: in.outstanding_loan_balance;
+out.interest_rate :: in.interest_rate;
 out.balance_as_of_date :: in.balance_as_of_date;
 out.account_status :: in.account_status;
