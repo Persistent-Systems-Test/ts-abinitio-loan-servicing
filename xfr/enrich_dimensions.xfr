@@ -8,6 +8,7 @@ out.cumulative_principal_paid :: balance.cumulative_principal_paid;
 out.accrued_interest :: balance.accrued_interest;
 out.written_off_amount :: balance.written_off_amount;
 out.outstanding_loan_balance :: balance.outstanding_loan_balance;
+out.interest_rate :: balance.annual_interest_rate;
 out.balance_as_of_date :: balance.balance_as_of_date;
 out.borrower_name :: borrower.borrower_name;
 out.risk_segment :: borrower.risk_segment;

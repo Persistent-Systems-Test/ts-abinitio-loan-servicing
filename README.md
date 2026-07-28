@@ -68,6 +68,17 @@ The field-level chain is intentionally multi-hop:
 
 `expected/outstanding_loan_balance_lineage.json` is the ground-truth answer key for this chain. `expected/impact_analysis_example.md` describes the expected downstream impact of renaming `PAYMENT_TXN.PRINCIPAL_COMPONENT`.
 
+## INTEREST_RATE mart column
+
+`LOAN_PORTFOLIO_MART.INTEREST_RATE` reports the account's contractual annual
+rate alongside the balance. It is a carry-forward of
+`LOAN_ACCOUNT.ANNUAL_INTEREST_RATE` — the same source column that feeds the
+accrued-interest term of `OUTSTANDING_LOAN_BALANCE` — routed through
+`loan_account_snapshot.annual_interest_rate`,
+`loan_balance_calc.annual_interest_rate`, and
+`loan_portfolio_mart.interest_rate`. No new extraction SQL is required; the
+extract already selects the column.
+
 ## Static-analysis scope
 
 The repository is designed for analysis of:

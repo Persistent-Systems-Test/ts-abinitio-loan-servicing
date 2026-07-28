@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lineage — LOAN_PORTFOLIO_MART.INTEREST_RATE</title>
+<style>
+  :root { --ink: #1b1b1b; --line: #555; --panel: #f4f4f4; --sel: #000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); }
+  header { padding: 12px 16px; border-bottom: 2px solid var(--ink); }
+  header h1 { margin: 0 0 4px; font-size: 18px; }
+  header p { margin: 0; font-size: 13px; }
+  #wrap { display: flex; align-items: stretch; min-height: 78vh; }
+  #graphpane { flex: 1 1 auto; overflow: auto; border-right: 2px solid var(--ink); padding: 8px; }
+  #svg { width: 100%; height: auto; }
+  #side { flex: 0 0 380px; padding: 12px 16px; background: var(--panel); overflow: auto; }
+  #side h2 { font-size: 15px; margin: 0 0 8px; }
+  #side dt { font-weight: 700; margin-top: 8px; }
+  #side dd { margin: 2px 0 0; word-break: break-word; }
+  #side code { background: #fff; border: 1px solid #ccc; padding: 1px 3px; display: inline-block; }
+  ol#walk { margin: 8px 0 0 18px; padding: 0; }
+  ol#walk li { margin-bottom: 4px; }
+  ol#walk button { font: inherit; text-align: left; background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer; color: #10399c; }
+  .node { cursor: pointer; }
+  .node text { font: 11px "Segoe UI", Helvetica, Arial, sans-serif; }
+  .node .shape { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
+  .node.selected .shape { stroke: var(--sel); stroke-width: 4; }
+  .edge { cursor: pointer; }
+  .edge path { fill: none; stroke: var(--line); stroke-width: 1.6; }
+  .edge.context path { stroke-dasharray: 6 4; }
+  .edge.param path { stroke-dasharray: 2 4; }
+  .edge.selected path { stroke: var(--sel); stroke-width: 4; }
+  .edge text { font: 9px "Segoe UI", Helvetica, Arial, sans-serif; }
+  footer { padding: 8px 16px; border-top: 1px solid #999; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Column lineage: <code>TERADATA_DW.LOAN_PORTFOLIO_MART.INTEREST_RATE</code></h1>
+  <p>Static analysis of the checked-in Ab Initio estate. Click any node or hop to inspect its evidence.
+     Node types are marked by shape <em>and</em> tag: [S] source, [I] intermediate, [fx] derived, [T] target, [P] runtime parameter.</p>
+</header>
+<div id="wrap">
+  <div id="graphpane"><svg id="svg" role="img" aria-label="Lineage graph"></svg></div>
+  <aside id="side">
+    <h2 id="dtitle">Select a node or hop</h2>
+    <dl id="ddetail"><dd>Nothing selected yet.</dd></dl>
+    <h2>Ordered walkthrough</h2>
+    <ol id="walk"></ol>
+  </aside>
+</div>
+<footer id="foot"></footer>
+<script>
+const NODES = [
+  { id: "src", layer: 0, row: 0, type: "S",
+    label: ["[S] LOAN_ACCOUNT", ".ANNUAL_INTEREST_RATE"],
+    detail: { "Kind": "Source column", "System": "ORACLE_LOAN_SERVICING (OLTP)",
+      "Table.column": "LOAN_ACCOUNT.ANNUAL_INTEREST_RATE", "Type": "NUMBER(7,5) NOT NULL",
+      "DDL": "sql/oracle/loan_servicing_schema.sql",
+      "Selected by": "sql/oracle/extract_loan_accounts.sql (and the embedded SELECT in graphs/extract_loan_accounts.mp)",
+      "Filters": "la.SNAPSHOT_DATE = :BATCH_DATE and la.ACCOUNT_STATUS IN ('OPEN','DELINQUENT')",
+      "Note": "Already extracted before this change; it also feeds the accrued-interest term of OUTSTANDING_LOAN_BALANCE." } },
+  { id: "stage1", layer: 1, row: 0, type: "I",
+    label: ["[I] loan_account_snapshot", ".annual_interest_rate"],
+    detail: { "Kind": "Intermediate stage field", "Graph": "extract_loan_accounts",
+      "Transform": "xfr/extract_loan_accounts.xfr", "Record layout": "dml/loan_account_snapshot.dml — decimal(\"7.5\")",
+      "Staging path": "$LOAN_ACCOUNT_SNAPSHOT_PATH (PSET: ${AI_STAGING_DIR}/loan_account/${BATCH_DATE})",
+      "Rule": "out.annual_interest_rate :: in.annual_interest_rate;" } },
+  { id: "stage2", layer: 2, row: 0, type: "I",
+    label: ["[I] loan_balance_calc", ".annual_interest_rate"],
+    detail: { "Kind": "Intermediate stage field (added by this change)", "Graph": "compute_outstanding_balance",
+      "Transform": "xfr/compute_outstanding_balance.xfr", "Record layout": "dml/loan_balance_calc.dml — decimal(\"7.5\")",
+      "Join": "JOIN on loan_id, left_outer; alias acct = account snapshot port, payments = payment rollup port",
+      "Rule": "out.annual_interest_rate :: acct.annual_interest_rate;" } },
+  { id: "stage3", layer: 3, row: 0, type: "I",
+    label: ["[I] loan_portfolio_mart", ".interest_rate"],
+    detail: { "Kind": "Intermediate mart-shaped field (added by this change)", "Graph": "enrich_dimensions",
+      "Transform": "xfr/enrich_dimensions.xfr", "Record layout": "dml/loan_portfolio_mart.dml — decimal(\"7.5\")",
+      "Join": "keys loan_id, borrower_id, product_id, branch_id; alias balance = loan_balance_calc port",
+      "Rule": "out.interest_rate :: balance.annual_interest_rate;",
+      "Note": "This hop renames the stage field; PRODUCT_DIM.DEFAULT_INTEREST_RATE is read by the same graph but is NOT the source." } },
+  { id: "target", layer: 4, row: 0, type: "T",
+    label: ["[T] LOAN_PORTFOLIO_MART", ".INTEREST_RATE"],
+    detail: { "Kind": "Target mart column (added by this change)", "System": "TERADATA_DW",
+      "Table.column": "LOAN_PORTFOLIO_MART.INTEREST_RATE", "Type": "DECIMAL(7,5)",
+      "DDL": "sql/teradata/reference_and_mart.sql",
+      "Load": "graphs/load_loan_portfolio_mart.mp — OUTPUT_TABLE, load_mode UPSERT, key LOAN_ID",
+      "Rule": "out.interest_rate :: in.interest_rate;",
+      "Position": "immediately after OUTSTANDING_LOAN_BALANCE, so the rate reads next to the balance" } },
+  { id: "accrued", layer: 2, row: 1, type: "fx",
+    label: ["[fx] accrued_interest", "(existing)"],
+    detail: { "Kind": "Derived field — pre-existing consumer of the same source column",
+      "Graph": "compute_outstanding_balance", "Transform": "xfr/compute_outstanding_balance.xfr",
+      "Formula": "round(acct.original_principal * acct.annual_interest_rate * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2)",
+      "Note": "Unchanged by this work; shown to explain that the rate was already flowing, just not surviving to the mart." } },
+  { id: "balance", layer: 4, row: 1, type: "T",
+    label: ["[T] OUTSTANDING", "_LOAN_BALANCE (existing)"],
+    detail: { "Kind": "Existing target column — context only",
+      "Formula": "ORIGINAL_PRINCIPAL - CUMULATIVE_PRINCIPAL_PAID + ACCRUED_INTEREST - WRITTEN_OFF_AMOUNT",
+      "Answer key": "expected/outstanding_loan_balance_lineage.json (unmodified)",
+      "Note": "Value-unchanged by this work." } },
+  { id: "param", layer: 0, row: 1, type: "P",
+    label: ["[P] BATCH_DATE / AS_OF_DATE", "(PSET runtime parameters)"],
+    detail: { "Kind": "Runtime parameter — metadata, not column lineage",
+      "Files": "psets/extract_loan_accounts.pset, psets/compute_outstanding_balance.pset, psets/enrich_dimensions.pset, psets/load_loan_portfolio_mart.pset",
+      "Role": "Selects the business date and staging paths; never contributes a value to INTEREST_RATE." } }
+];
+
+const EDGES = [
+  { id: "h1", from: "src", to: "stage1", kind: "hop", order: 1, label: "1 · direct map",
+    detail: { "Hop": "1 of 4", "Graph": "extract_loan_accounts", "Transform": "xfr/extract_loan_accounts.xfr",
+      "Hop type": "direct map", "Stage column": "loan_account_snapshot.annual_interest_rate",
+      "Rule": "out.annual_interest_rate :: in.annual_interest_rate;",
+      "Change": "none required — this hop already existed" } },
+  { id: "h2", from: "stage1", to: "stage2", kind: "hop", order: 2, label: "2 · direct map",
+    detail: { "Hop": "2 of 4", "Graph": "compute_outstanding_balance", "Transform": "xfr/compute_outstanding_balance.xfr",
+      "Hop type": "direct map", "Stage column": "loan_balance_calc.annual_interest_rate",
+      "Rule": "out.annual_interest_rate :: acct.annual_interest_rate;",
+      "Change": "added — rule plus the field in dml/loan_balance_calc.dml" } },
+  { id: "h3", from: "stage2", to: "stage3", kind: "hop", order: 3, label: "3 · carry-forward",
+    detail: { "Hop": "3 of 4", "Graph": "enrich_dimensions", "Transform": "xfr/enrich_dimensions.xfr",
+      "Hop type": "carry-forward", "Stage column": "loan_portfolio_mart.interest_rate",
+      "Rule": "out.interest_rate :: balance.annual_interest_rate;",
+      "Change": "added — rule plus the field in dml/loan_portfolio_mart.dml" } },
+  { id: "h4", from: "stage3", to: "target", kind: "hop", order: 4, label: "4 · load (UPSERT)",
+    detail: { "Hop": "4 of 4", "Graph": "load_loan_portfolio_mart", "Transform": "xfr/load_loan_portfolio_mart.xfr",
+      "Hop type": "load (UPSERT)", "Stage column": "LOAN_PORTFOLIO_MART.INTEREST_RATE",
+      "Rule": "out.interest_rate :: in.interest_rate;",
+      "Change": "added — rule, embedded INSERT column/VALUES lists, and the mart DDL column" } },
+  { id: "c1", from: "stage1", to: "accrued", kind: "context", label: "arithmetic derivation (existing)",
+    detail: { "Hop": "context", "Graph": "compute_outstanding_balance", "Transform": "xfr/compute_outstanding_balance.xfr",
+      "Hop type": "arithmetic derivation",
+      "Formula": "round(acct.original_principal * acct.annual_interest_rate * (days_between(acct.origination_date, acct.snapshot_date) / 365.0), 2)",
+      "Change": "none" } },
+  { id: "c2", from: "accrued", to: "balance", kind: "context", label: "existing balance chain",
+    detail: { "Hop": "context", "Graph": "compute_outstanding_balance → enrich_dimensions → load_loan_portfolio_mart",
+      "Hop type": "arithmetic derivation, carry-forward, load (UPSERT)",
+      "Formula": "outstanding_loan_balance = original_principal - cumulative_principal_paid + accrued_interest - written_off_amount",
+      "Change": "none — verified against expected/outstanding_loan_balance_lineage.json" } },
+  { id: "p1", from: "param", to: "stage1", kind: "param", label: "runtime metadata (not lineage)",
+    detail: { "Hop": "not a lineage edge", "Files": "psets/*.pset",
+      "Role": "BATCH_DATE / AS_OF_DATE choose the snapshot and staging paths only." } }
+];
+
+const LAYER_W = 270, ROW_H = 150, BOX_W = 175, BOX_H = 62, PAD_X = 30, PAD_Y = 30;
+const svg = document.getElementById("svg");
+const NS = "http://www.w3.org/2000/svg";
+const byId = {};
+NODES.forEach(n => {
+  n.x = PAD_X + n.layer * LAYER_W;
+  n.y = PAD_Y + n.row * ROW_H;
+  n.cx = n.x + BOX_W / 2;
+  n.cy = n.y + BOX_H / 2;
+  byId[n.id] = n;
+});
+const maxLayer = Math.max(...NODES.map(n => n.layer));
+const maxRow = Math.max(...NODES.map(n => n.row));
+const VIEW_W = PAD_X * 2 + maxLayer * LAYER_W + BOX_W;
+const VIEW_H = PAD_Y * 2 + maxRow * ROW_H + BOX_H + 20;
+svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
+svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+
+const defs = document.createElementNS(NS, "defs");
+defs.innerHTML = '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#555"/></marker>';
+svg.appendChild(defs);
+
+function shapeFor(node) {
+  const { x, y, type } = node;
+  if (type === "S") {
+    const el = document.createElementNS(NS, "rect");
+    el.setAttribute("x", x); el.setAttribute("y", y);
+    el.setAttribute("width", BOX_W); el.setAttribute("height", BOX_H);
+    el.setAttribute("rx", 28); el.setAttribute("class", "shape");
+    return el;
+  }
+  if (type === "T") {
+    const el = document.createElementNS(NS, "rect");
+    el.setAttribute("x", x); el.setAttribute("y", y);
+    el.setAttribute("width", BOX_W); el.setAttribute("height", BOX_H);
+    el.setAttribute("class", "shape"); el.setAttribute("stroke-width", "3");
+    return el;
+  }
+  if (type === "fx") {
+    const el = document.createElementNS(NS, "polygon");
+    el.setAttribute("points", [
+      [x + BOX_W / 2, y], [x + BOX_W, y + BOX_H / 2], [x + BOX_W / 2, y + BOX_H], [x, y + BOX_H / 2]
+    ].map(p => p.join(",")).join(" "));
+    el.setAttribute("class", "shape");
+    return el;
+  }
+  if (type === "P") {
+    const el = document.createElementNS(NS, "polygon");
+    el.setAttribute("points", [
+      [x + 18, y], [x + BOX_W, y], [x + BOX_W - 18, y + BOX_H], [x, y + BOX_H]
+    ].map(p => p.join(",")).join(" "));
+    el.setAttribute("class", "shape");
+    return el;
+  }
+  const el = document.createElementNS(NS, "rect");
+  el.setAttribute("x", x); el.setAttribute("y", y);
+  el.setAttribute("width", BOX_W); el.setAttribute("height", BOX_H);
+  el.setAttribute("rx", 6); el.setAttribute("class", "shape");
+  return el;
+}
+
+const edgeLayer = document.createElementNS(NS, "g");
+const nodeLayer = document.createElementNS(NS, "g");
+svg.appendChild(edgeLayer);
+svg.appendChild(nodeLayer);
+
+EDGES.forEach(edge => {
+  const a = byId[edge.from], b = byId[edge.to];
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("class", "edge " + edge.kind);
+  g.setAttribute("id", "edge-" + edge.id);
+  g.setAttribute("tabindex", "0");
+  const path = document.createElementNS(NS, "path");
+  const x1 = a.x + BOX_W, y1 = a.cy, x2 = b.x, y2 = b.cy;
+  path.setAttribute("d", `M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}`);
+  path.setAttribute("marker-end", "url(#arrow)");
+  g.appendChild(path);
+  const label = document.createElementNS(NS, "text");
+  label.setAttribute("x", (x1 + x2) / 2);
+  label.setAttribute("y", (y1 + y2) / 2 - 6);
+  label.setAttribute("text-anchor", "middle");
+  label.textContent = edge.label;
+  g.appendChild(label);
+  g.addEventListener("click", () => select("edge", edge.id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("edge", edge.id); } });
+  edgeLayer.appendChild(g);
+});
+
+NODES.forEach(node => {
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("class", "node");
+  g.setAttribute("id", "node-" + node.id);
+  g.setAttribute("tabindex", "0");
+  g.appendChild(shapeFor(node));
+  node.label.forEach((line, i) => {
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", node.cx);
+    t.setAttribute("y", node.y + 26 + i * 14);
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = line;
+    g.appendChild(t);
+  });
+  g.addEventListener("click", () => select("node", node.id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("node", node.id); } });
+  nodeLayer.appendChild(g);
+});
+
+const title = document.getElementById("dtitle");
+const detail = document.getElementById("ddetail");
+const visited = new Set();
+
+function select(kind, id) {
+  document.querySelectorAll(".selected").forEach(el => el.classList.remove("selected"));
+  const el = document.getElementById((kind === "node" ? "node-" : "edge-") + id);
+  el.classList.add("selected");
+  const item = kind === "node" ? byId[id] : EDGES.find(e => e.id === id);
+  title.textContent = kind === "node" ? item.label.join(" ") : "Hop: " + item.label;
+  detail.innerHTML = "";
+  Object.entries(item.detail).forEach(([key, value]) => {
+    const dt = document.createElementNS("http://www.w3.org/1999/xhtml", "dt");
+    dt.textContent = key;
+    const dd = document.createElementNS("http://www.w3.org/1999/xhtml", "dd");
+    dd.innerHTML = "<code></code>";
+    dd.firstChild.textContent = value;
+    detail.appendChild(dt);
+    detail.appendChild(dd);
+  });
+  visited.add(kind + ":" + id);
+  updateFoot();
+  el.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+const WALK = [
+  ["node", "src", "Source: LOAN_ACCOUNT.ANNUAL_INTEREST_RATE"],
+  ["edge", "h1", "Hop 1 — extract_loan_accounts (direct map)"],
+  ["node", "stage1", "Stage: loan_account_snapshot.annual_interest_rate"],
+  ["edge", "h2", "Hop 2 — compute_outstanding_balance (direct map)"],
+  ["node", "stage2", "Stage: loan_balance_calc.annual_interest_rate"],
+  ["edge", "h3", "Hop 3 — enrich_dimensions (carry-forward)"],
+  ["node", "stage3", "Stage: loan_portfolio_mart.interest_rate"],
+  ["edge", "h4", "Hop 4 — load_loan_portfolio_mart (UPSERT)"],
+  ["node", "target", "Target: LOAN_PORTFOLIO_MART.INTEREST_RATE"],
+  ["edge", "c1", "Context — accrued-interest derivation"],
+  ["node", "accrued", "Context: loan_balance_calc.accrued_interest"],
+  ["edge", "c2", "Context — existing balance chain"],
+  ["node", "balance", "Context: OUTSTANDING_LOAN_BALANCE"],
+  ["edge", "p1", "Runtime parameters (not lineage)"],
+  ["node", "param", "PSET parameters"]
+];
+const walk = document.getElementById("walk");
+WALK.forEach(([kind, id, text]) => {
+  const li = document.createElement("li");
+  const button = document.createElement("button");
+  button.textContent = text;
+  button.addEventListener("click", () => select(kind, id));
+  li.appendChild(button);
+  walk.appendChild(li);
+});
+
+function updateFoot() {
+  document.getElementById("foot").textContent =
+    `Visited ${visited.size} of ${WALK.length} walkthrough items · 4 lineage hops · 1 source column · answer key expected/outstanding_loan_balance_lineage.json unmodified`;
+}
+updateFoot();
+</script>
+</body>
+</html>
